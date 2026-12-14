@@ -1,0 +1,34 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOME/IP 通信設定エディター 01</title>
+<style>body{font:16px/1.8 "Yu Gothic UI",sans-serif;margin:30px auto;max-width:900px;padding:0 20px;color:#182e45}
+h2{border-bottom:2px solid #077968;margin-top:32px}aside{background:#e4f4f1;padding:16px}code{background:#edf3fa;padding:2px 5px;overflow-wrap:anywhere}
+table{border-collapse:collapse}td,th{border:1px solid #bacbd8;padding:10px;text-align:left;vertical-align:top}th{background:#eaf1f8}li{margin:8px 0}</style>
+<h1>通信設定エディター 01</h1>
+<aside>このアプリはサーバーの設定ファイルを編集します。保存しても ECU への送信や実行中の設定変更は起きません。製品ごとにフォルダーを分け、設定とバックアップは社内の管理対象にしてください。</aside>
+<h2>最初にサンプルで試す</h2>
+<ol><li>SomeIP.Editor.exe を起動します。「開く」で同じフォルダーの <b>Sample.json</b> を選びます。新規作成時は最小構成の模擬台 1 台、サンプルは 3 台です。</li>
+<li>ST-01 を展開し、<b>周期 SampleCommand 500 ms</b> を選び、「間隔 (ms)」を 250 に変えます。配下のカウンターで開始バイト 0、開始ビット 0、幅 4、最大値 15 を確認します。</li>
+<li>「検証・変更点」で接続先と周期送信を確認します。<code>$[0].Cyclic[0].IntervalMs</code> に 500 → 250 と表示されます。配列番号は 0 が先頭です。</li>
+<li>「別名保存」で新しいファイルを指定し、「内容を確認して保存」を押します。例　<code>D:\Demo\stations.json</code>。同梱サンプルや .bak からの保存は別名保存です。</li>
+<li>サーバーを一度終了し、Server フォルダーから次のように起動します。実際の保存先に置き換えます。<br>
+<code>.\SomeIPGateway.exe --allowSimulation true --stations "D:\Demo\stations.json"</code></li>
+<li>Postman で <code>POST http://127.0.0.1:5187/api/v1/stations/ST-01/start</code> を本文なしで送り、同じ台に <code>GET http://127.0.0.1:5187/api/v1/stations/ST-01</code> を送ります。cycles の intervalMs が 250、sent が増加することを確認し、末尾に /stop を付けた URL へ POST して停止します。外部シミュレーターの接続例は専用の loopback.json を使います。</li></ol>
+<h2>変更する場所</h2>
+<table><tr><th>選ぶ場所</th><th>編集内容</th></tr>
+<tr><td>通信台一覧</td><td>「追加」で模擬台を作成。台名と UDP ポートの候補はファイル内の既存設定を避けて選びます。OS のポート使用状況は調べません。</td></tr>
+<tr><td>通信台</td><td>模擬通信、UDP・TCP、タイムアウト、PC 側サービス提供、NIC。右上の候補から周期、SD、E2E などを追加します。</td></tr>
+<tr><td>PC / ECU</td><td>IPv4、ポート、Client ID と先頭の要求操作。先頭操作は必須です。通常は ECU に読み書き操作を追加します。PC は提供する応答や PC 発の通知です。</td></tr>
+<tr><td>追加操作</td><td>Service ID と Method ID は 16 進、Version は 10 進。Request は応答あり、NoReturn は応答なし、Notification は通知。通知 ID は 8000 以上。RequestHex は要求・通知の既定データ、ResponseHex は模擬・提供側の固定応答です。</td></tr>
+<tr><td>要求・通知項目、応答項目</td><td>データ型、倍率、単位、バイト順。物理値は生値 × 倍率 ＋ オフセット。配列は Array と長さと「配列の要素」、構造体は Struct と「構造体の項目」を設定します。↑↓ は同じ配列の中で順序を変更します。バイト配置も変わります。</td></tr>
+<tr><td>周期送信</td><td>送信操作名は台内の候補から選択。周期は 10～3600000 ms。送信 HEX 省略時は操作の RequestHex を使用します。カウンターは 1 バイト内で設定します。通信開始とともに自動送信されます。</td></tr></table>
+<p>既定値を省略している場合、数値欄は空で、左に既定値を表示します。真偽値は true が有効、false が無効です。数値の小数点は . を使います。設定名をダブルクリックするとツリーを展開できます。</p>
+<h2>変更の管理と復旧</h2>
+<ul><li>同じ製品の派生版は「別名保存」で作成します。複製は配下を含むコピーなので、台名・操作名・ID・ポートなどを修正してください。削除時には配下も消えます。</li>
+<li>台内で元の送信操作名と新しい名前が一意なら、改名時に周期送信の操作名も変更します。上位アプリ、Postman、SD のイベント ID、E2E の参照 ID、XML 原本は自動変更しません。別途照合してください。</li>
+<li>「変更を破棄」は読み込み時または最後に保存した状態へ戻します。上書きは変更前のファイルを同じフォルダーに日時付き .bak で残します。復旧は「開く」で .bak を選び別名保存して、サーバーの参照先を切り替えます。バックアップは自動削除しません。</li>
+<li>他のアプリでファイルが変更された場合、上書きを中止します。別名保存して比較してください。複数人の同時編集や自動マージには対応しません。保存時に JSON の空白や改行は整形されます。</li>
+<li>JSON の構文、型、必須項目に問題がある場合は開けません。検証はサーバーと共通で、最初に見つかった問題から修正して再確認します。実機の同一 IP 設定ではローカル NIC の確認が必要な場合があります。検証 OK でも接続、周期精度、復号内容や製品仕様との一致は保証されません。</li></ul>
+<h2>XML 取り込みと実機設定</h2>
+<p>取り込みツールの出力先にある stations.json を開けます。再取り込み時に手修正が失われないよう、出力と編集した設定を別に保管します。実機用は社内で仕様を確認し、Simulation、ExternalLoopback、両端の IP とポート、NIC、通信方向、SD、周期、E2E を確認してください。実機設定でサーバーを起動する場合は API キーが必要です。最初は自動送信を外し、許可された読み出しから試してください。</p></html>
+
+

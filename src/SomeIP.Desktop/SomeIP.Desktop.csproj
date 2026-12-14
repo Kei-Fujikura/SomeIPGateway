@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\SomeIP.Core\SomeIP.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Product>SomeIPGateway</Product>
+    <AssemblyName>SomeIPGateway.Desktop</AssemblyName>
+    <RootNamespace>SomeIP.Desktop</RootNamespace>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup><Content Include="stations.json" Link="stations.json" CopyToOutputDirectory="PreserveNewest" /><Content Include="Guide.html" CopyToOutputDirectory="PreserveNewest" /></ItemGroup><ItemGroup><Content Include="../../samples/Communication.xlsx" Link="Communication.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" /></ItemGroup>
+<ItemGroup><InternalsVisibleTo Include="UiSmoke"/></ItemGroup>
+<ItemGroup><Content Include="../../samples/Periodic.xlsx" Link="Periodic.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/></ItemGroup>
+<ItemGroup><Content Include="../../samples/ListenOnly.xlsx" Link="ListenOnly.xlsx" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/></ItemGroup>
+</Project>

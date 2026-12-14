@@ -1,0 +1,162 @@
+<Window x:Class="SomeIP.Desktop.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="SOME/IP 通信モニター" Width="940" Height="600" MinWidth="740" MinHeight="500"
+ Background="#EFF4F8" FontFamily="Yu Gothic UI" FontSize="14" Foreground="#142F46" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#09645F"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="Padding" Value="16,8"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Body" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Opacity" Value=".85"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value=".68"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Background" Value="#E0E7ED"/><Setter Property="Foreground" Value="#5D7082"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBox"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Padding" Value="9,6"/><Setter Property="MinHeight" Value="36"/></Style>
+  <Style TargetType="TabItem">
+   <Setter Property="Foreground" Value="#456075"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+    <Border x:Name="Line" BorderThickness="0,0,0,3" Padding="16,9" Background="Transparent">
+     <ContentPresenter ContentSource="Header"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#06645E"/><Setter TargetName="Line" Property="BorderBrush" Value="#07837A"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="#DFEBF2"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Background" Value="White"/><Setter Property="Padding" Value="18,14"/>
+   <Setter Property="BorderBrush" Value="#D9E3EC"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style x:Key="Note" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="#486377"/><Setter Property="FontSize" Value="13"/></Style>
+  <Style x:Key="Heading" TargetType="TextBlock"><Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+ </Window.Resources>
+ <DockPanel Background="#EFF4F8">
+  <Border x:Name="Banner" DockPanel.Dock="Top" Background="#112F47" Padding="20,10">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Content="使い方" Click="Help" ToolTip="通信の練習・用語・エラーの確認方法を開く" Background="#284D65"/>
+    <Button DockPanel.Dock="Right" Content="Excel ひな形…" Click="SaveTemplate" Margin="0,0,8,0" Background="#284D65" ToolTip="新しい設定の出発点になる Excel ファイルを保存します"/>
+    <Button DockPanel.Dock="Right" x:Name="LoadConfig" ToolTipService.ShowOnDisabled="True" ToolTip="設定変更はすべての検査台を停止してから行います" Content="設定を開く…" Click="LoadConfigClick" Margin="0,0,8,0" Background="#284D65"/>
+    <Path DockPanel.Dock="Left" Stroke="#64DDD1" StrokeThickness="2.5" VerticalAlignment="Center" Margin="0,0,12,0" Data="M0 6 H26 L20 0 M26 17 H0 L6 23"/>
+    <TextBlock Text="SomeIPGateway   通信モニター" Foreground="White" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
+  <Border x:Name="StationBand" DockPanel.Dock="Top" Background="White" Padding="20,12">
+   <StackPanel>
+    <DockPanel>
+     <Button x:Name="Toggle" DockPanel.Dock="Right" Click="ToggleStation" MinWidth="116" Content="通信開始"/>
+     <TextBlock DockPanel.Dock="Left" Text="検査台" VerticalAlignment="Center" FontWeight="SemiBold"/>
+     <ComboBox x:Name="Selector" DockPanel.Dock="Left" Width="136" Margin="12,0,14,0" DisplayMemberPath="Name" SelectionChanged="SelectStation" AutomationProperties.Name="検査台"/>
+     <Border x:Name="Badge" DockPanel.Dock="Left" CornerRadius="5" VerticalAlignment="Center" Padding="10,4">
+      <TextBlock x:Name="Status" FontWeight="Bold"/>
+     </Border>
+     <TextBlock x:Name="Running" Margin="12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#426077"/>
+    </DockPanel>
+    <DockPanel Margin="0,7,0,0">
+     <TextBlock x:Name="Methods" DockPanel.Dock="Right" Style="{StaticResource Note}"/>
+     <TextBlock x:Name="Route" FontFamily="Consolas" FontSize="14" Foreground="#46657A" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+   </StackPanel>
+  </Border>
+  <Border x:Name="Foot" DockPanel.Dock="Bottom" Background="#DDEBF4" Padding="20,10">
+   <DockPanel>
+    <TextBlock Text="操作ガイド" Foreground="#164D73" FontWeight="Bold" Margin="0,0,16,0"/>
+    <TextBlock x:Name="Hint" TextWrapping="Wrap" MaxHeight="45" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+  </Border>
+  <TabControl x:Name="Tabs" Margin="16,4,16,12" Padding="0,12,0,0" Background="Transparent" BorderThickness="0" SelectionChanged="TabChanged">
+   <TabItem x:Name="OperationTab" Header="通信操作">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="11*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="10*"/></Grid.ColumnDefinitions>
+      <Border x:Name="SenderCard" Style="{StaticResource Card}">
+       <DockPanel>
+        <Button DockPanel.Dock="Bottom" x:Name="Send" Content="送信" Click="Invoke" Padding="12,9" Margin="0,7,0,0"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+        <DockPanel>
+         <Button DockPanel.Dock="Right" x:Name="Manual" Content="単発送信の準備…" Click="PrepareManual" Padding="9,4" Background="#385C75"/>
+         <TextBlock Text="送る内容" Style="{StaticResource Heading}"/>
+        </DockPanel>
+        <ComboBox x:Name="Actions" Margin="0,10,0,0" SelectionChanged="SelectAction" AutomationProperties.Name="通信操作"/>
+        <TextBlock x:Name="Direction" Foreground="#07635E" FontWeight="SemiBold" Margin="0,9,0,3"/>
+        <TextBlock x:Name="Description" Style="{StaticResource Note}"/>
+
+        <StackPanel Margin="0,12,0,0">
+         <Expander x:Name="InputPanel" Header="送信データと通信番号" Foreground="#254F73">
+          <StackPanel Margin="0,7,0,0">
+           <TextBlock x:Name="Identifiers" Style="{StaticResource Note}" Margin="0,0,0,6"/>
+           <DockPanel>
+            <Button DockPanel.Dock="Right" x:Name="Physical" Content="値で入力…" Click="EditValues" Padding="8,6" Margin="6,0,0,0" Visibility="Collapsed"/>
+            <Button DockPanel.Dock="Right" Content="既定値" Background="#385C75" Click="Restore" Padding="9,6" Margin="6,0,0,0"/>
+            <TextBox x:Name="Payload" Padding="6" FontFamily="Consolas" VerticalContentAlignment="Center" TextChanged="InputChanged" AutomationProperties.Name="送信本文 HEX" HorizontalScrollBarVisibility="Auto"/>
+           </DockPanel>
+          </StackPanel>
+         </Expander>
+         <TextBlock x:Name="InputNote" TextWrapping="Wrap" FontSize="13" Margin="0,5,0,0"/>
+        </StackPanel>
+        </StackPanel>
+        </ScrollViewer>
+       </DockPanel>
+      </Border>
+      <Border x:Name="ReceiverCard" Grid.Column="2" Style="{StaticResource Card}">
+       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+       <StackPanel>
+        <TextBlock Text="直前の結果" Style="{StaticResource Heading}"/>
+        <Border x:Name="OutcomeCard" CornerRadius="6" Padding="14,12" Margin="0,10,0,12">
+         <StackPanel>
+          <TextBlock x:Name="Outcome" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="Reading" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/>
+         </StackPanel>
+        </Border>
+        <TextBlock x:Name="Explanation" TextWrapping="Wrap" Margin="0,0,0,10"/>
+        <TextBlock x:Name="Result" Style="{StaticResource Note}" TextWrapping="Wrap" FontFamily="Yu Gothic UI"/>
+       </StackPanel>
+       </ScrollViewer>
+      </Border>
+     </Grid>
+   </TabItem>
+   <TabItem x:Name="SdPanel" Header="通知の受信" Visibility="Collapsed">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <Border Style="{StaticResource Card}">
+      <StackPanel>
+       <TextBlock Style="{StaticResource Heading}" Text="ECU からの通知を受け取る"/>
+       <TextBlock Text="設定した ECU のサービスを探し、通知の受信を申し込みます。購読は自動更新されます。" Style="{StaticResource Note}" Margin="0,7"/>
+       <TextBlock x:Name="Groups" TextWrapping="Wrap"/>
+       <DockPanel Margin="0,16">
+        <Button x:Name="Subscribe" DockPanel.Dock="Left" Click="ToggleSubscription" Content="探索・購読"/>
+        <TextBlock x:Name="SdStatus" VerticalAlignment="Center" Margin="16,0,0,0" TextWrapping="Wrap" FontWeight="SemiBold"/>
+       </DockPanel>
+       <Expander x:Name="OfferInfo" Visibility="Collapsed" Margin="0,0,0,10" ToolTip="選択中の台で受信した有効な提供情報です。TTL は提供元が指定した有効期間です。">
+        <TextBlock x:Name="OfferDetails" Style="{StaticResource Note}" Margin="22,5,0,0"/>
+       </Expander>
+       <TextBlock x:Name="EventValue" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
+       <TextBlock x:Name="EventNote" Text="受信の詳細は「通信ログ」で確認できます。通信操作のタブに戻っても購読は続きます。" Style="{StaticResource Note}" Margin="0,10"/>
+      </StackPanel>
+     </Border>
+    </ScrollViewer>
+   </TabItem>
+   <TabItem x:Name="LogTab" Header="通信ログ">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="ログ消去" Background="#435D77" Click="Clear"/>
+      <Button DockPanel.Dock="Right" Content="保存…" Background="#435D77" Click="Save" Margin="0,0,8,0"/>
+      <CheckBox DockPanel.Dock="Right" x:Name="Follow" IsChecked="True" Checked="ResumeTrace" Content="末尾を追う" VerticalAlignment="Center" Margin="0,0,18,0"/>
+      <TextBlock Text="全検査台    TX 送信  /  RX 受信" VerticalAlignment="Center"/>
+     </DockPanel>
+     <ScrollViewer x:Name="DetailPanel" DockPanel.Dock="Bottom" Visibility="Collapsed" MaxHeight="114" Margin="0,6,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="White">
+      <TextBlock x:Name="TraceDetail" TextWrapping="Wrap" FontSize="13" Margin="12,6" LineHeight="21"/>
+     </ScrollViewer>
+     <ListBox x:Name="Trace" SelectionChanged="InspectTrace" Background="#102438" Foreground="#C1F3E7" FontFamily="Consolas" Padding="8" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+    </DockPanel>
+   </TabItem>
+  </TabControl>
+ </DockPanel>
+</Window>

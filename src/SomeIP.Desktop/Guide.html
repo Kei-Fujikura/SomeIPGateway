@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SomeIPGateway 通信モニター｜操作説明書・通信入門</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f7;color:#163047;font:16px/1.85 "Yu Gothic UI",Meiryo,sans-serif}
+main{max-width:960px;margin:auto;background:white;padding:0 5% 65px}header{padding:42px 0 18px;border-bottom:4px solid #07726e}
+small,h3,a{color:#006b66}h1{line-height:1.35;font-size:2em;margin:.35em 0}h2{margin:2.2em 0 .7em;font-size:1.4em;line-height:1.4}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px;padding:14px 0}table{border-collapse:collapse;width:100%;font-size:.94em}
+td,th{vertical-align:top;border-bottom:1px solid #d0dce4;text-align:left;padding:9px}th{background:#e5eef2}td:first-child{min-width:8em;font-weight:600}
+aside{background:#e3f5f0;border-left:4px solid #07726e;padding:14px 18px;margin:16px 0}
+.warn{background:#fff4d9;border-color:#d48b0a}pre{background:#152d44;color:#efffff;padding:16px;overflow:auto;font:14px/1.7 Consolas,monospace}
+code{font-family:Consolas,monospace}li{margin:7px 0}h2,h3,tr,aside,pre{break-inside:avoid}h2,h3{break-after:avoid}
+@media print{main{padding:0}body{font-size:10pt}nav{display:none}pre{color:#122638;background:white;border:1px solid}a{color:inherit}}
+</style><main>
+<header><small>SOME/IP COMMUNICATION MONITOR　｜　デスクトップ版 操作説明書　・　Windows</small>
+<h1>最初の 1 往復を確認する</h1><aside>このページは WPF 版の操作と共通の通信入門です。このアプリ単体で通信できます。REST サーバーや Postman は不要です。本書の ST-03 は WPF 既定の温度 1 種類の例です。サーバ版は電圧も受信します。サーバ用の Cyclic を含む設定では通信開始時に周期送信も始まります。同じ台の WPF とサーバは同時に起動しないでください。</aside>CAN・LIN・UART の開発経験がある方向け。最初の演習には車載機器も LAN ケーブルも必要ありません。</header>
+<nav><a href="#demo">模擬通信</a><a href="#excel">Excel で別製品を試す</a><a href="#sd">購読演習</a><a href="#terms">用語</a><a href="#bytes">ログの読み方</a><a href="#bench">機材と配線</a><a href="#real">実機手順</a><a href="#config">設定仕様</a><a href="#trouble">切り分け</a></nav>
+<aside>配布設定は架空の製品です。まず ST-01 の「温度を読む」で <b>25.3 °C</b> と <b>00FD</b> を確認します。PC 内に模擬 ECU を起動し、実際の UDP または TCP ソケットを通します。</aside>
+
+<h2 id="demo">01　模擬 ECU で練習する</h2>
+<ol><li>配布フォルダー内の <code>SomeIPGateway.Desktop.exe</code> を開きます。通常版は Windows 用 .NET 8 Desktop Runtime が必要です。同梱版は追加インストール不要です。exe と設定、DLL、説明書を同じフォルダーに置きます。</li>
+<li>検査台 ST-01 の表示が「模擬 ECU / UDP」で、両端が 127.0.0.1（自分自身）であることを確認し、「通信開始」を押します。UDP は相手の存在を確認せずに開始できます。</li>
+<li>「通信操作」で「温度を読む / ReadTemperature」が選ばれたまま「要求を送る」を押します。入力は不要です。右側に 25.3 °C と出れば、模擬 ECU から応答を受け取り、数値に換算できました。下に Response、RC 0x00、受信 HEX 00FD が表示されます。</li>
+<li>下表の各操作を試します。操作を選ぶと入力欄は既定値に戻ります。結果欄は直前の操作結果です。「通信ログ」タブは全台共通で、模擬時には PC と ECU 両方の行が出ます。</li>
+<li>ST-01 を開いたまま ST-02 を選び「通信開始」。同じ操作を TCP でも試せます。検査台の切り替えだけでは通信は止まりません。最後は各台で「通信停止」を押します。</li></ol>
+<table><tr><th>操作</th><th>送信側と意味</th><th>ST-01 の観察点</th></tr>
+<tr><td>ReadVersion</td><td>PC が版を問い合わせる</td><td>01 05 00 01。例では 1.5.1</td></tr>
+<tr><td>ReadTemperature</td><td>PC が温度を読む</td><td>00 FD。下記の例で 25.3 ℃</td></tr>
+<tr><td>ReadStation</td><td>模擬 ECU が PC に問い合わせる</td><td>PC が A0 01 と自動応答。PC が提供側になる例</td></tr>
+<tr><td>SampleCommand</td><td>PC が NoReturn で 01 を送る</td><td>ECU 受信行だけを確認。応答待ちはしない</td></tr>
+<tr><td>TemperatureChanged</td><td>模擬 ECU がイベントを 1 回通知</td><td>PC 受信 1234/8001 HEX 00FE。購読手順は省いた静的な例</td></tr></table>
+<p>「送信データと通信番号」を開くと、サービス番号、操作番号、送信本文を確認できます。ヘッダーは自動で付きます。試しに模擬環境で送信本文に <code>F</code> を入れると送信ボタンが無効になります。「既定値」で元に戻せます。<code>0F</code> は 1 バイトです。模擬応答は固定なので、任意の入力が正しいことは証明できません。</p>
+
+<h3>表示の読み方</h3><ul><li>「通信中」は通信経路を開いた状態です。相手から返事があったかは「直前の結果」で確認します。操作を選び直しても、送るまでは前の操作名と結果が残ります。</li><li>「送信済み」は返事がない操作の送信を終えた状態です。相手での実行は未確認です。</li><li>設定に型と単位がある場合は換算値を表示します。型の設定がなければ受信 HEX を確認します。型と長さが違う場合は設定を確認してください。送信本文と定義の不一致は警告のみで、正しい HEX は送信できます。</li><li>ログをさかのぼるには「末尾を追う」を外します。「通知の受信」は購読設定がある台にだけ表示されます。</li></ul>
+<h2 id="excel">別の製品を試す　｜　Excel から通信する</h2>
+<p>製品の通信仕様に「電圧を読める」とあったら、送り先、呼び出す機能、返事の読み方を別々に決めます。まず付属の模擬製品でこの 3 点を確認してください。</p>
+<ol>
+<li>「Excel ひな形…」で作業用コピーを新しい名前で保存します。初回は編集不要です。開いている台をすべて停止して「設定を開く…」でコピーを選びます。</li>
+<li>BENCH-A、模擬 ECU、UDP、両端が 127.0.0.1 と確認し「通信開始」。ReadVoltage で「要求を送る」を押すと、受信本文 04 E2 を上位バイトから読んだ 1250 に倍率 0.01 を掛けて <b>12.50 V</b> が表示されます。</li>
+<li>SetTarget を選び、「送信データと通信番号」の「値で入力…」で target を 20.5、enabled を true にします。「送信内容に反映」ではまだ送信されません。20.5 ÷ 0.1 ＝ 205 を下位から CD 00 と並べ、有効の 01 を続けた CD0001 を確認して「要求を送る」を押します。</li>
+<li>模擬の返事は 01（accepted が true）で固定です。ReadTemperature は 25.3 °C のままです。SendLevel は返事がない一方向の操作です。</li>
+</ol>
+<h3>ファイルを編集せずに、別の番号を一度試す</h3>
+<p>ReadVoltage を選び、「単発送信の準備…」でサービス 5001、メソッド 0011、版 1、返事を待つ、本文は空にして反映します。送信ボタンを押すと温度 25.3 °C が返ります。登録されていない 0111 であれば、この模擬 ECU はメソッド不明（0x03）を返します。</p>
+<p>接続先は現在の台に固定されます。一時設定は台ごとに 1 件で、次の反映で置き換わります。送信後も選択されたままなので、元に戻すには一覧で通常の操作を選びます。ファイルにも REST の操作一覧にも追加されません。通常操作と同じサービス、メソッド、版、種別のときだけその型定義を使います。</p>
+<h3>自社の仕様を転記する順番</h3>
+<table><tr><th>シート</th><th>記入内容</th></tr>
+<tr><td>接続先</td><td>1 行に 1 台。台名は一意にします。モード、UDP / TCP / TCP-Listen、PC と ECU の IPv4・ポート、Client ID（16 進 4 桁）、待ち時間（10～120000 ms）を指定します。TCP は PC が接続し、TCP-Listen は PC が待ち受けます。</td></tr>
+<tr><td>通信操作</td><td>台名を合わせ、台内で一意の操作名、Service ID、Method ID、メジャー版（10 進）、Request または NoReturn を指定。NoReturn だけの台も作れます。通知だけを受ける場合は見出しを残し、操作の行を空にします。要求 HEX は初期本文です。模擬応答 HEX は模擬の Request だけに指定します。メモは画面に表示されます。</td></tr>
+<tr><td>データ項目</td><td>台名、操作名、方向（要求・応答・通知）を一組とし、同じ組に複数の項目があれば K 列「並び順」に重複しない正の整数を入れます。小さい番号から電文に入ります。1 項目だけなら空欄でも構いません。名前は同一方向で一意。BE は上位バイト先頭、LE は下位先頭。表示値 ＝ 生の値 × 倍率 ＋ 加算値。倍率、加算値の空欄は 1、0 です。項目が不要な場合は見出しを残して該当行を削除します。</td></tr>
+</table>
+<p>シート名と 4 行目の列名は維持し、5 行目から値で入力します。式は使えません。ID は 0x5001、0x0010 のように 4 桁、本文は 04 E2、0x01 のように <b>文字列</b> で入力してください。数値に変わると先頭ゼロなどが失われます。型は整数（Int / UInt の 8・16・32・64）、Float32、Float64、Bool、Bytes、Utf8。Bytes と Utf8 だけ長さを固定バイト数で指定し、Bool と合わせて BE・倍率 1・加算値 0 を使います。要求定義がある場合は要求 HEX、模擬の応答定義には模擬応答 HEX も同じ形式で記入します。</p>
+<p>練習として、停止後にコピーの「通信操作」H5 を 05 14 に変え、保存して閉じ、再度「設定を開く…」から読み込みます。ReadVoltage の返事は 13.00 V になります。読込失敗時は前の設定が残るためファイル名も確認してください。</p>
+<aside class="warn">実機に移るときは別のコピーで「実機」を選び、模擬応答を消して実際の通信先へ変更します。「外部ループバック」は同じ PC の別アプリとの通信に使います。サービス提供、E2E、構造体、配列などの高度な設定には従来の JSON を使います。</aside>
+<h3 id="validate">編集したファイルを通信せずに確認する</h3>
+<p>展開先の <b>Check.cmd</b> に 1 件以上の xlsx または JSON をドラッグします。ダブルクリックだけなら同梱例 3 件を確認します。サーバー起動、ECU への送信、ファイルの書換えは行いません。OK の行で台名、モード、周期送信数、購読先の番号を照合します。NG の場合は表示された箇所を修正し、再度確認します。ファイルごとに最初のエラーを表示します。実機の仕様との一致や接続可否は別途確認が必要です。</p>
+<p>並べ替えは必ず表全体の列をまとめて行います。例えば SetTarget の target を 1、enabled を 2 とすれば、行を入れ替えても target → enabled の順を維持します。見出しや説明行は並べ替えないでください。</p>
+<p><b>旧ブックの扱い</b>　「データ項目」に K 列がなければ従来の行順を使用します。並べ替える前に K4 に「並び順」を追加し、複数項目を持つ組に現在の順で番号を入れてください。「通知購読」に K・L 列がなければ、台内の通信操作のサービスと版が 1 組に限り自動判定します。複数候補や候補なしの場合は K4 に「Service ID」、L4 に「版」を追加し明示します。</p>
+<h3>通知だけ受け取るには</h3>
+<p>ListenOnly.xlsx を選び、BENCH-A が模擬 ECU であることを確認し、「通信開始」→「探索・購読」を押します。読出し要求を送らずに温度 25.4 °C と電圧 12.50 V が届きます。サービス探索と購読に必要な SD 電文は送信します。終了時は「通信停止」を押します。</p>
+<h3 id="periodic">周期送信や通知を使う場合だけ追加する</h3>
+<p>まず PC から一定間隔で生存信号を送り、必要になったら ECU からの温度・電圧の通知を受けてみます。通常の「Excel ひな形…」は自動送信なしの 3 シートです。拡張例は、展開先の <b>Periodic.xlsx</b> をコピーして使います。追加の 2 シートは個別に削除できます。シートを削除するときは、削除後に保存して再度読み込んでください。</p>
+<ol>
+<li>ほかの通信を止め、「設定を開く…」で Periodic.xlsx を選び、BENCH-A・模擬 ECU・周期送信 1 件を確認します。</li>
+<li>「通信開始」で PC が自動送信を開始します。手動で送る必要はありません。右上の周期送信回数が増えます。マウスを重ねると操作名、周期、個別の回数、直近の本文を確認できます。</li>
+<li>「通信ログ」の PC TX NoReturn を順に選ぶと、末尾の本文が A02A、A12A、A22A と進みます。AF2A の次が A02A です。変わるのは先頭バイトの下位 4 ビットです。</li>
+<li>「通知の受信」→「探索・購読」で、約 1 秒ごとに温度 25.4 °C と電圧 12.50 V が届きます。2 種類の最新値と合計件数を表示します。値が同じでも件数は増えます。</li>
+<li>「購読停止」は通知だけを止めます。周期送信も止めるには必ず「通信停止」を押します。画面や台を切り替えただけでは止まりません。</li>
+</ol>
+<h3>周期送信シートの書き方</h3>
+<p>A～C 列に台名・通信操作の操作名・周期 ms（10～3600000）を記入します。同じ台で一つの操作は 1 行です。要求本文をそのまま送る場合は D～H 列を空にします。カウンタを付ける場合だけ、D 列にバイト位置（先頭 0）、E 列にビット位置（最下位 0）、F 列に幅（1～8）、G 列に初期値、H 列に最大値を指定します。D 列だけなら下位 4 ビットを 0～15 で循環します。1 バイトの境界はまたげません。</p>
+<p>本文の原本は「通信操作」の要求 HEX です。手動送信の本文を変えても動作中の周期設定には反映されません。Request は返事を待つため指定周期を超える場合があります。タイムアウトやエラーで周期処理が停止した場合はログを確認してください。Windows 上での周期精度は保証されません。</p>
+<h3>通知購読シートの書き方</h3>
+<p>1 台で UDP の 1 サービスを扱います。「通知購読」K 列 Service ID と L 列の版で購読先を決めます。台ごとに最低 1 行で両方を指定します。ほかの行も指定する場合は同じ値を使います。「通信操作」の並べ替えや追加で購読先は変わりません。</p>
+<table><tr><th>列</th><th>入力内容</th></tr>
+<tr><td>A～B</td><td>台名と通知名。通知名は同じ台のほかの操作・通知と区別します。</td></tr>
+<tr><td>C～E</td><td>Event ID（8000～FFFF）、Group ID（0001～FFFF）、Instance ID（0001～FFFE）。文字列の 16 進 4 桁です。1 行に 1 イベント。グループは複数指定でき、同じグループに複数の通知をまとめられます。インスタンスは台内で共通です。</td></tr>
+<tr><td>F～G</td><td>F は模擬用の通知本文 HEX。G は同じ形式の応答を持つ操作名です。ReadTemperature と書くとその応答の型・倍率・単位を使います。G 列を空欄にすると、「データ項目」で通知名を操作名、方向を「通知」として独立に型を定義できます。どちらも省けば HEX 表示です。</td></tr>
+<tr><td>H～J</td><td>模擬では通常すべて空欄です。H は模擬以外で必要な SD マルチキャスト IPv4、I は SD ポート（既定 30490）、J は模擬専用の相手 SD ポート（既定 30491）。各値は台ごとに 1 行だけ書けば十分です。複数台で同じローカルポートは使えません。</td></tr></table>
+<p>模擬以外では F・J 列を消してください。模擬通知周期 1000 ms、購読要求 TTL 6 秒、マイナー版 0 です。異なる条件やマルチキャスト通知の受信には JSON を使います。購読用のマルチキャスト設定と通知データの受信先は別です。</p>
+<h3>同じブックを REST サーバーで使う</h3>
+<p>拡張例では次のコマンドの Communication.xlsx を Periodic.xlsx に替え、Periodic.postman_collection.json を使います。02 の後は 2 秒程度待ち、03 で cycles の sent と subscription.active、04 で events の温度と電圧を確認できます。07 で通信を終了します。</p>
+<p>全台を停止し、サーバーの --stations に保存した xlsx のパスを渡します。変更時はサーバーを再起動します。下は配布 ZIP の展開先で、模擬の原本を使う例です。実機では --allowSimulation true を外し、SOMEIP_API_KEY の設定が必要です。</p>
+<pre>.\Server\SomeIPGateway.exe --stations ".\Communication.xlsx" --allowSimulation true --bind 127.0.0.1 --port 5187</pre>
+<p>付属の ExcelDemo.postman_collection.json を取り込み、上から順に実行します。操作名は Excel の文字と大小を合わせます。読出し後は必ず台を停止します。</p>
+<h2 id="terms">02　CAN の経験から理解する</h2>
+<p>UART で「物理接続 → 通信条件 → 電文の区切り → コマンド → データ解釈」と分けるのと同様に、SOME/IP でも段階を追います。</p>
+<table><tr><th>層</th><th>役割と確認事項</th></tr>
+<tr><td>Ethernet / VLAN</td><td>ケーブル、PHY（物理層回路）、速度、リンク、論理ネットワーク。VLAN は 1 台のスイッチ上で通信範囲を分ける仕組み。</td></tr>
+<tr><td>IP</td><td>相手機器のアドレス。サブネットマスクで直接通信できる範囲が決まる。末尾 /24 は 255.255.255.0。</td></tr>
+<tr><td>UDP / TCP</td><td>ポート番号がアプリの窓口。UDP はデータグラム単位で、到着・順序保証なし。TCP は接続したバイト列。1 回の受信と電文の境界は一致しないので Length で切り出す。</td></tr>
+<tr><td>SOME/IP</td><td>Service ID が機能のまとまり、Method ID が呼び出す処理。CAN ID だけで信号を特定する感覚に近いが、宛先・版・インスタンスも照合する。</td></tr>
+<tr><td>Payload</td><td>信号の配置、符号、倍率、文字列など。CAN の DBC に相当する情報は製品仕様や ARXML から社内で決める。HEX だけからは確定できない。</td></tr></table>
+<h3>クライアントとサーバは誰か</h3>
+<p>機能を呼ぶ側がクライアント、提供する側がサーバです。PC が温度を読み、逆に ECU が PC の状態を読む場合は両方の役割があります。TCP 接続を開始する側と、個々の要求を出す側は分けて考えます。実機によっては方向別のポートや複数接続が必要です。</p>
+<h3>静的な通信とサービス探索（SD）</h3>
+<pre>固定設定   PC ───── Request ──────▶ ECU
+           PC ◀──── Response ───── ECU
+
+SD 使用時  PC ───── FindService ──▶ ネットワーク（必要時）
+           PC ◀──── OfferService ── ECU（自発的な広告もある）
+           PC ───── SubscribeEventgroup ──▶ ECU
+           PC ◀──── SubscribeEventgroupAck ─ ECU
+           PC ◀──── Notification ── ECU</pre>
+<p>Instance ID は同じサービスの個体を区別する値で、通常の 16 バイトヘッダーには入りません。SD では提供情報とエンドポイントを関連付けます。TTL は広告や購読の有効期間です。購読は Eventgroup 単位で、受信イベントは Event ID で区別します。Field は値を読む Getter、書く Setter、変化を知らせる Notifier を組み合わせる仕組みです。</p>
+<h2 id="sd">02 補足　ST-03 でイベントを購読する</h2>
+<aside>目標は「送信」を繰り返さずに温度の通知を受け取ることです。ST-03 は PC 内だけで完結します。外部の LAN、実機、管理者権限は不要です。</aside>
+<ol>
+<li>検査台で ST-03 を選択します。「模擬 ECU / UDP」と両端の 127.0.0.1 を確認し、「通信開始」を押します。まだ未購読です。</li>
+<li>「通知の受信」タブで「探索・購読」を 1 回押します。アプリが探索と購読要求を順に送ります。「購読中　通知 0 件」の間は、受理済みで初回データを待っています。</li>
+<li>「提供を確認」を開くと、この台で受け取った有効な提供情報を確認できます。対象はサービス 1234、インスタンス 0001、版 1.0、127.0.0.1:32003 です。TTL は提供元が指定した有効期間です。提供停止や期限切れで一覧から消えます。</li>
+<li>約 1 秒後に「通知 1 件」、続いて 2 件、3 件と増えます。最終受信欄に 25.4 °C が出ます。「通信ログ」で 1234/8001 と 00FE を探します。演習では 254 × 0.1 = 25.4 ℃ です。温度は固定値で、件数だけが増えます。</li>
+<li>7 秒ほど待ちます。広告と購読の有効期限はそれぞれ 6 秒です。約 3 秒ごとに再探索・購読更新が入り、初回の有効期限を過ぎても通知が続きます。実際の間隔は処理時間で少し変わります。</li>
+<li>「購読停止」を押します。StopSubscribeEventgroup の送信行を確認します。件数はリセットされ、周期通知が止まります。ReadTemperature は引き続き手動で送信できます。最後に「通信停止」を押します。</li>
+</ol>
+<p>模擬 ECU と PC の両方をログに出すので同じ電文に TX と RX があります。ログの SD 行は通信の取り決め、PC RX Notification 行は実データです。手動の TemperatureChanged も同じ ID を使うため、周期の測定中には手動送信しないでください。</p>
+<table><tr><th>最後に確認したもの</th><th>意味と次の確認</th></tr>
+<tr><td>FindService</td><td>探索を送信。Offer が続かない場合は SD ポート、VLAN、送信 NIC とユニキャスト返信の対応を確認します。</td></tr>
+<tr><td>OfferService</td><td>提供情報を受信。購読へ進まなければ版、Instance、広告された UDP の IP・ポート、TTL を確認します。相手の広告で送信先を自動変更しません。</td></tr>
+<tr><td>SubscribeEventgroup</td><td>グループを指定して購読要求を送信。Nack は拒否、時間切れは受理を確認できない状態です。</td></tr>
+<tr><td>SubscribeEventgroupAck</td><td>受理。通知が 0 件のままなら、変化時だけ送る仕様か、Event ID、送信元ポート、マルチキャスト配信の有無を確認します。</td></tr>
+<tr><td>StopOfferService</td><td>提供停止。再開後は「探索・購読」を押し直します。拒否や時間切れの後も自動再試行はありません。</td></tr></table>
+<h3>Discovery の設定</h3>
+<p>ST-03 の設定を参照してください。Discovery は検査台オブジェクトの直下に置き、省略時は従来通りの固定通信です。設定を変更する場合は全台を停止し、コピーを編集して「設定を開く」から読み込みます。</p>
+<pre>"Discovery": {
+  "InstanceId": "0001", "EventGroup": "0001", "EventId": "8001",
+  "Port": 30490, "SimulationPort": 30491,
+  "TtlSeconds": 6, "IntervalMs": 1000, "Minor": 0
+}</pre>
+<table><tr><th>設定</th><th>単位と意味</th></tr>
+<tr><td>InstanceId</td><td>サービスの個体。16 進 0001～FFFE。対象サービスとメジャー版は ECU の先頭定義を使用。Minor は十進のマイナー版で完全一致。</td></tr>
+<tr><td>EventGroup / EventId</td><td>購読対象のグループと件数を集計する通知 ID。ともに 16 進。EventId は ECU の Additional に定義した同サービス・同版の Notification を指定します。グループと ID の対応は製品仕様で確認します。</td></tr>
+<tr><td>Port / SimulationPort</td><td>十進の SD 用 UDP ポート。模擬では PC と ECU のポートを分け、ループバックのユニキャストを使用します。実機では両端とも Port。通知データ用の PC.Port と ECU.Port は別に指定します。</td></tr>
+<tr><td>TtlSeconds / IntervalMs</td><td>購読希望秒数 2～3600、模擬通知の間隔 100～60000 ミリ秒。実機の通知周期は提供側が決めます。探索と購読の応答待ちには各々 TimeoutMs を使います。</td></tr>
+<tr><td>Multicast</td><td>実機 SD では社内指定の IPv4 マルチキャストアドレスを文字列で追加します。PC.Address に対応する NIC から FindService を送信します。模擬時は使用しません。</td></tr></table>
+<aside class="warn">実機向けは限定的な試験機能です。承認済みの隔離した検査用ネットワークでのみ使います。実機は「通信開始」と「探索・購読」で別に確認が出ます。探索を開始すると、停止またはエラーまで更新時にも探索を送信します。購読を使わない実機設定では Discovery を削除してください。</aside>
+<p>一覧は、この購読操作中に設定済みの ECU から受け取った提供情報を最大 64 件保持します。「対象外」は現在のサービス、インスタンス、版、UDP 宛先のいずれかが違う場合です。全ネットワークの機器や利用できる全メソッドを列挙する機能はありません。提供を確認しても、購読が拒否されることがあります。購読状態と通知件数も確認します。</p>
+<p>対応は IPv4 UDP の 1 台・1 サービス・複数グループです。設定済み ECU からのユニキャスト Offer、オプションなしの Ack、固定送信元のユニキャスト通知を想定します。マルチキャスト受信・PC の広告は API.html に記載の追加設定が必要です。動的なポート切替、TCP の SD は未対応です。購読ボタンは通常の手動通信を禁止しません。件数は有効期間中に対象 ID と版が一致した受信回数で、重複排除や検査判定は行いません。</p>
+
+<h2 id="bytes">03　ログの読み方</h2>
+<p>温度を読んだ後で「通信ログ」を開き、<b>PC　RX　Response</b> の行を選びます。下部にその行の解説が開き、末尾への自動スクロールが止まります。「末尾を追う」にチェックを入れると、解説を閉じて最新の行に戻ります。</p>
+<ol>
+<li>先頭の台名と矢印を見ます。ST-01 で温度を読んだ場合は ECU → PC の正常応答です。画面上部で別の台を選んでも、解説は記録した台の設定を使います。</li>
+<li>サービス 1234、メソッド 0002 が同じ PC　TX　Request を探します。Client と Session の組を比べると、どの要求に対する返事かを追えます。</li>
+<li>RC 0x00 は正常応答のコードです。Length は長さ欄の後から数えるため、残りのヘッダー 8 バイトと本文 2 バイトで 10 です。本文 00FD は 25.3 °C です。</li>
+</ol>
+<p>本文の解説では先頭 32 バイトまでを表示します。型が未登録の場合や E2E P04 の保護対象では数値への換算を省略します。元の電文はログに残ります。「保存…」は解説を含めず元のログを保存します。電文を含まない状態メッセージには解説は出ません。</p>
+<p>TX は行頭に示した側の送信、RX は受信です。模擬通信の 1 往復では PC TX と ECU RX が同じ電文、ECU TX と PC RX が同じ電文です。並行処理のため表示順が入れ替わることがあります。次は Session を 0002 と仮定した温度要求の例です。</p>
+<pre>Service Method Length    Client Session PV IV Type RC   Payload
+1234    0002   00000008  0101   0002    01 01 00   00
+1234    0002   0000000A  0101   0002    01 01 80   00   00FD</pre>
+<ul><li>先頭 16 バイトがヘッダー。複数バイトのヘッダー値は上位バイトから並びます。Length は Length 欄の後ろの 8 バイトとデータ長の合計です。</li>
+<li>Client は要求元、Session は要求ごとの番号。応答で対応を確認します。PV はプロトコル版、IV はサービスのメジャー版。</li>
+<li>Type は 00 要求、01 応答不要、02 通知、80 応答、81 エラー。RC は戻り値。00 は正常、02 は未知のサービス、03 は未知のメソッド、08 は版違いです。</li>
+<li>例の温度は符号なし 16 ビット、上位バイト先、倍率 0.1 と定義しました。00 FD は 253、したがって 25.3 ℃。この換算は手計算です。製品固有のデータ型や倍率をアプリは推測しません。</li></ul>
+
+<h2 id="bench">04　実機をつなぐ前に</h2>
+<aside class="warn">電源電圧、端子、起動信号、配線は機種ごとに異なります。不明な端子は接続せず、社内の承認済み配線図と検査治具を使います。模擬 ID や架空のコマンドを実機へ送らないでください。</aside>
+<table><tr><th>社内で確認</th><th>判断の目安</th></tr>
+<tr><td>電源と起動</td><td>電源・GND・起動条件・スリープ解除条件を治具担当者に確認。電源投入だけで通信可能とは限らない。</td></tr>
+<tr><td>物理規格</td><td>標準 Ethernet の RJ45 接続か、車載の 100BASE-T1 / 1000BASE-T1 かを確認。T1 は 1 対線を使い、一般の PC の LAN ポートには直結できない。速度と規格に合う車載対応 NIC またはメディアコンバーターを使う。</td></tr>
+<tr><td>PHY の役割</td><td>T1 の Master / Slave は物理層のクロックの役割。機器の仕様に従い両端が補完する組み合わせにする。LIN のマスターやサービス提供側とは独立。</td></tr>
+<tr><td>リンクと VLAN</td><td>コンバーターの PC 側と ECU 側の両方でリンクを確認。タグあり・なしと VLAN ID を設備側で合わせる。アプリはタグを付加しない。</td></tr>
+<tr><td>PC の NIC</td><td>専用の検査ネットワークを使用。管理用 LAN と分け、PC の設定済み IPv4 を選ぶ。Windows の ipconfig で確認可能。ファイアウォールは社内規定に従い必要な範囲だけ許可する。</td></tr></table>
+<pre>一般的な構成例
+PC 専用 NIC ── 標準 Ethernet ── 変換器 ── 車載 Ethernet ── ECU
+PC 内の模擬通信ではこの機材はすべて不要</pre>
+<p>同じ固定 IP の製品を同時に扱う場合は、検査台ごとに VLAN と VM を分け、各 VM に 1 台分の設定を用意します。VLAN だけでは OS の経路選択が曖昧になる場合があります。同一 OS での重複 IP には台ごとに別の NIC と PC 側 IPv4、重複しないマルチキャストポートが必要です。VM 間の一括操作は未実装です。</p>
+
+<h2 id="real">05　社内だけで設定し、最初の読出しを行う</h2>
+<ol><li>同梱の stations.json を社内の保護された作業フォルダーにコピーします。元のサンプルは残し、機密設定をソース管理・配布物や外部共有先に置かないでください。</li>
+<li>コピーの配列を 1 台に絞り、まず Simulation を true のまま模擬通信を練習します。実機用には別コピーを作ります。模擬専用の Additional は一度削除します。</li>
+<li>実機では Simulation を false にし、両端の Address と Port、Transport、Client、サービスと版を社内指定値に置換します。最初は Provide を false にし、ECU の先頭操作を確認済みの読取専用メソッドにします。PC 提供が不要なら PC のサービス欄はダミーのままでも自動応答しません。</li>
+<li>全台を停止して「設定を開く」からコピーを読み込みます。設定を読み直すと画面ログは消えます。必要なら先に保存します。起動時は毎回同梱設定に戻ります。</li>
+<li>台名・相手・方向・通信方式を照合し「通信開始」。実機では確認ダイアログが出ます。TCP-Listen では制限時間内に ECU が接続するよう順序を合わせます。</li>
+<li>仕様で許可された要求データだけを入力し、1 回送信。RC、返却長、既知の値を照合します。応答がなくても処理済みの可能性があります。取消やタイムアウト後の自動再送はありません。</li>
+<li>PC の提供が必要なら、応答仕様を確認して PC の ResponseHex と各操作を設定し Provide を true にして再接続します。待受開始後は即座に固定応答します。製品の状態により応答を変える用途には追加実装が必要です。</li></ol>
+<aside>設定・キャプチャ・通信ログは外部に渡す必要がありません。ログは生データを含みます。保存先と保持期間は社内規則に従ってください。アプリは通信相手以外への設定アップロードを行いません。</aside>
+
+<h2 id="config">06　設定ファイル仕様</h2>
+<p>UTF-8 JSON の配列です。コメントと末尾の余分なカンマは不可。項目名の大文字小文字を区別します。次はそのまま別ファイルとして試せる架空例です。</p>
+<pre>[{
+  "Name":"Practice", "Simulation":true, "Transport":"TCP-Listen",
+  "TimeoutMs":5000, "Provide":false,
+  "PC":{"Address":"127.0.0.1","Port":31111,"Client":257,
+        "ServiceId":"4001","MethodId":"0001","Version":1,
+        "ResponseHex":"A001","Name":"ReadStation"},
+  "ECU":{"Address":"127.0.0.1","Port":32222,"Client":513,
+         "ServiceId":"1234","MethodId":"0002","Version":1,
+         "ResponseHex":"00FD","Name":"ReadTemperature"}
+}]</pre>
+<table><tr><th>項目</th><th>設定方法</th></tr>
+<tr><td>Name / Simulation</td><td>台名は一意。true は両端ともループバック、false は両端とも実ネットワーク。実機時にアプリが起動するのは PC 側だけ。</td></tr>
+<tr><td>Transport</td><td>UDP（既定）は指定した IP・ポートの組から受信。TCP は PC が接続。模擬 TCP の接続開始側のポートは OS が自動割り当て。TCP-Listen は PC が 1 接続を受け付ける。後者の実機モードでは相手 IP だけを照合し、ECU.Port は形式上必須だが送信元ポートは固定しない。</td></tr>
+<tr><td>TimeoutMs / Provide</td><td>接続・要求ごとの制限時間 10～120000 ms、既定 2000。Provide は実機での PC 固定応答を有効にする。既定 false。模擬では常に有効。</td></tr>
+<tr><td>PC / ECU</td><td>各端点の Address は IPv4、Port は 1～65535、Client は要求元 ID（十進整数）。各端点の先頭に既定の Request を 1 件記述。Name は操作名。</td></tr>
+<tr><td>ServiceId / MethodId</td><td>16 進文字列。メソッドは 0000～7FFF、通知では 8000～FFFF のイベント ID。サービス FFFF は使用不可。Version はメジャー版の十進整数。端点内の ID と版の組は一意にする。</td></tr>
+<tr><td>ResponseHex</td><td>先頭操作では必須。空データは ""。模擬または PC 提供時の固定応答。実機の ECU 側に書いても期待値判定には使わない。</td></tr>
+<tr><td>Additional</td><td>端点に追加する操作の配列。各要素に Name、ServiceId、MethodId、Version を指定。任意で Type（Request / NoReturn / Notification）、RequestHex（送信初期値）、ResponseHex（固定応答）を指定。</td></tr></table>
+<p>Request と NoReturn は相手側に定義します。Notification は発行側に定義します。実機画面から選べるのは PC が送る操作のみです。通知と NoReturn に応答電文は返しません。SD を使う場合は、データ通信用ソケットとは別の UDP ソケットで購読制御を行います。</p>
+<p>上限はデータ部で UDP 1392 バイト、TCP 65535 バイト。UDP は連結メッセージの受信、TCP は分割・連結受信に対応。IPv6、SOME/IP-TP、TCP Magic Cookie、P04 以外の E2E、暗号化、ARXML 読み込み、自動合否判定は対象外です。</p>
+
+<h2 id="trouble">07　うまくいかないとき</h2>
+<table><tr><th>症状</th><th>確認する順番</th></tr>
+<tr><td>模擬でも開始できない</td><td>別起動や他のツールのポート占有を確認。TCP 終了直後は時間を置くか模擬ポートを変更。設定エラーはファイルの綴り、数値型、重複 ID を確認。</td></tr>
+<tr><td>リンクが上がらない</td><td>起動条件、端子、物理規格、速度、T1 の役割、変換器両側の表示を確認。ここでは Service ID の変更は不要。</td></tr>
+<tr><td>UDP 開始後に応答なし</td><td>PC のアドレス、VLAN、相手ポートと返信元ポート、ファイアウォール、SD 必須かを確認。ping の成否だけで SOME/IP は判定できない。</td></tr>
+<tr><td>TCP 接続できない</td><td>両者が待受のみになっていないか、接続方向、相手の起動順、制限時間を確認。切断時は停止して再開。</td></tr>
+<tr><td>エラー応答</td><td>02 は Service ID、03 は Method ID、08 は Version を社内定義と照合。照合に合わない応答は破棄され、タイムアウトになる場合もある。</td></tr>
+<tr><td>値だけ違う</td><td>ヘッダーを除外し、データ長、符号、並び順、倍率、オフセットを確認。RC 00 だけでは製品の合格を意味しない。</td></tr></table>
+<p>画面ログは直近 2,000 行です。「保存」はその時点の表示分だけを書き出します。OS 全体のパケットキャプチャや検査証跡の永続保存は行いません。</p>
+<h3>公開参考資料</h3>
+<p>以下のリンクを開くと外部サイトに移動します。本文と演習はオフラインで利用できます。</p>
+<a href="https://www.autosar.org/fileadmin/standards/R24-11/FO/AUTOSAR_FO_PRS_SOMEIPProtocol.pdf">AUTOSAR SOME/IP Protocol</a> ・
+<a href="https://www.autosar.org/fileadmin/standards/R21-11/FO/AUTOSAR_PRS_SOMEIPServiceDiscoveryProtocol.pdf">AUTOSAR SOME/IP SD</a> ・
+<a href="https://www.technica-engineering.de/wp-content/uploads/2022/11/1000-user-manual-v2.5.pdf">Technica 100BASE-T1 変換器の例</a>
+</main></html>

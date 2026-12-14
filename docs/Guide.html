@@ -1,0 +1,742 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOME/IP 入門と SomeIPGateway 操作ガイド</title>
+<style>
+:root{--accent:#135593;--light:#e9f3ff;--ink:#172e43}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:var(--ink);font:16px/1.8 "Yu Gothic UI",Meiryo,sans-serif}
+nav{position:sticky;top:0;background:#112d43;color:white;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px max(3%,(100% - 960px)/2);z-index:1}
+nav b{margin-right:auto;font-size:19px}nav a,button{color:white;text-decoration:none;padding:5px 12px;border-radius:5px;background:#254961;border:none;font:inherit;cursor:pointer}nav a:hover,button:hover,nav a:focus{background:var(--accent);outline:1px solid white}
+main{max-width:1000px;margin:auto;padding:18px}article{background:white;border:1px solid #dbe4ed;border-top:5px solid var(--accent);border-radius:7px;margin:8px 0 30px;padding:clamp(18px,4vw,46px);scroll-margin-top:112px}
+h1{font-size:1.8rem;line-height:1.4;margin:0 0 1em}h2{color:var(--accent);font-size:1.32rem;margin:1.7em 0 .5em;border-bottom:1px solid #d4dfe8}h3{font-size:1.1em}td,th{border:1px solid #cfdae3;padding:8px 12px;text-align:left;vertical-align:top}th{background:var(--light)}tr:nth-child(even){background:#f8fafc}table{border-collapse:collapse;width:100%;font-size:.94rem}p,li,td,th{overflow-wrap:anywhere}li{margin:.4em 0}code{font: .92em/1.6 Consolas,monospace;background:#edf2f6;padding:.13em .28em;border-radius:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#142f43;color:#eff8ff;padding:16px;border-radius:6px}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:2px 18px;background:var(--light);border-left:4px solid var(--accent)}
+@media(max-width:660px){body{font-size:14px}nav b{width:100%}nav a,button{font-size:13px;padding:4px 8px}table{display:block;overflow:auto}td{min-width:105px}main{padding:8px}}
+@media print{body{background:white;font-size:10pt}nav{display:none}main,article{padding:0;border:0}article+article{break-before:page}h1,h2,h3{break-after:avoid}pre,tr,blockquote{break-inside:avoid}pre{background:white;color:black;border:1px solid #aaa}}
+.toc{display:flex;flex-wrap:wrap;gap:6px 20px;padding:12px 0;border-block:1px solid #cfdae3}
+main a{color:#105795;text-underline-offset:4px}
+#Primer a[id]{display:inline-block;scroll-margin-top:140px}
+.route{display:grid;grid-template-columns:1fr 1.1fr 1.2fr 1fr 1fr;gap:4px;font-size:.9em;text-align:center;margin:1.5em 0;break-inside:avoid}
+.route div{align-content:center;padding:14px 2px;overflow-wrap:anywhere}
+.route div:nth-child(odd){border-radius:6px;background:#e9f3ff;color:#134870}.route div:nth-child(3){background:#123854;color:white}
+.packet,.exercise{margin:1em 0;border:1px solid #c5d7e6;border-radius:8px;overflow:hidden}
+.pair{display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:10px;gap:8px;align-items:center}.pair:first-child:not(summary){background:#173c59;color:white}
+.packet details{border-top:1px solid #c5d7e6}.pair code{padding:.2em .45em}.pair code:last-child{background:#dcf4ed;color:#105545}
+summary{cursor:pointer;color:#124c77;font-weight:bold;overflow-wrap:anywhere}summary:hover{background:#eff6fc}
+.packet summary span:before{content:"＋ ";color:#1364a0}.packet details[open] span:before{content:"− "}
+.packet p,.exercise p{margin:0;padding:5px 16px 14px}.exercise{padding:12px 16px;background:#f4f9fe;break-inside:avoid}.exercise p{padding:8px 0 0}
+@media(max-width:880px){article{scroll-margin-top:150px}.route{grid-template-columns:1fr;gap:0}.route div{padding:6px}.route div:nth-child(even){border-inline:2px solid #cfdae3}.pair{font-size:.9em;padding:8px;gap:5px}.pair code{white-space:normal;overflow-wrap:anywhere}}
+@media(max-width:560px){nav{position:static}.pair{grid-template-columns:1fr 1fr}.pair>:first-child{grid-column:1/-1}.pair code{text-align:center}article{scroll-margin-top:0}}
+@media print{.toc{display:none}.packet details{break-inside:avoid}details::details-content{content-visibility:visible;display:block}.pair:first-child:not(summary),.route div:nth-child(3){color:black;background:white}.pair{padding:4px}.pair code{color:black}.packet p{padding:0 8px 6px}}
+</style>
+<nav><b>SomeIPGateway　/　通信ゲートウェイ</b><a href="#Primer">00 SOME/IP 入門</a><a href="#Start">01 操作入門</a><a href="#Design">02 設計書</a><a href="#Specification">03 仕様書</a><button onclick="window.print()">印刷</button></nav>
+<main><article id='Primer'><h1 id="someip-ethernet">00　SOME/IP 入門 ｜ なぜ車載 Ethernet にもう一つ約束が必要だったのか</h1>
+<p>車載カメラと表示装置を Ethernet でつなぎ、映像が映りました。次に、表示装置から「カメラの温度を教えて」「設定を変えて」「異常が起きたら知らせて」と頼みたい。<strong>カメラと表示装置が同じ Ethernet を使っていれば、これだけで話が通じるでしょうか。</strong></p>
+<p>IP アドレスとポートが分かれば、データの送り先は決まります。そこに届いた 2 バイトが、温度を尋ねる命令なのか、設定値なのか、前の問い合わせへの返事なのかは、アプリケーション同士で決めておく必要があります。</p>
+<p>SOME/IP は、ある ECU が持つ機能を別の ECU から呼び出したり、変化を知らせてもらったりするための共通の通信規約です。この章はアプリを起動せずに読めます。最後には、温度の応答 <code>00 FD</code> を見て、何が分かり、何を製品担当者に聞く必要があるかを判断できるようになります。</p>
+<div class="toc"><a href="#why">開発の背景</a><a href="#service">サービスとは</a><a href="#read">温度を読む</a><a href="#sd">探索と通知</a><a href="#bench">実機の準備</a><a href="#review">理解の確認</a></div>
+<h2 id="section"><a id="why"></a>1　どんなニーズから生まれたのか</h2>
+<h3 id="section-1">映像が届いても、カメラを操作する約束が要る</h3>
+<p>車載 Ethernet の導入が進もうとしていた頃、カメラ、小型 ECU、高機能なヘッドユニットのように、計算能力もソフトウェア環境も違う装置を IP ネットワークで連携させる必要がありました。<a href="https://some-ip.com/papers/2011-11-14_LarsVoelker_SOME-IP.pdf">2011 年の BMW の技術発表（PDF）</a> には、車載カメラの映像と制御をどう扱うかという具体例が登場します。</p>
+<table>
+<thead>
+<tr>
+<th>カメラでやりたいこと</th>
+<th>通信の性質</th>
+<th>この章で扱う範囲</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>映像を表示し続ける</td>
+<td>大量の映像データを連続して運ぶ</td>
+<td>映像ストリームの方式は別途決める</td>
+</tr>
+<tr>
+<td>温度を知る</td>
+<td>質問に対して 1 回答える</td>
+<td>SOME/IP の要求と応答</td>
+</tr>
+<tr>
+<td>設定を変える</td>
+<td>引数を渡し、処理結果を受け取る</td>
+<td>SOME/IP のメソッド呼出し</td>
+</tr>
+<tr>
+<td>異常の発生を知る</td>
+<td>発生した側から購読者に知らせる</td>
+<td>SOME/IP のイベント通知</td>
+</tr>
+</tbody>
+</table>
+<p>温度や設定の例は仕組みを説明するための架空の仕様です。ここで注目するのは、映像の横で必要になる制御通信です。</p>
+<h3 id="can-ethernet">CAN の通信表をそのまま Ethernet に載せたら？</h3>
+<p>たとえば「温度を 100 ms ごとに全員に知らせる」という仕様なら、送信周期と信号の配置を決める方法で表せます。では「必要なときだけ現在値を聞く」「設定変更を頼んだ本人に結果を返す」「利用したい装置だけに異常を通知する」場合はどうでしょう。CAN でも追加の取り決めで実現できます。IP を採用した車載機器の間で、その取り決めを共通にしたいというのが今回の話です。</p>
+<p>通信の役割を下から順に並べると、分担が見えてきます。</p>
+<table>
+<thead>
+<tr>
+<th>役割</th>
+<th>決めること</th>
+<th>温度読出しの例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ethernet</td>
+<td>同じネットワーク内でフレームを運ぶ</td>
+<td>PC と ECU の間を接続する</td>
+</tr>
+<tr>
+<td>IP</td>
+<td>どの通信相手へ届けるか</td>
+<td>ECU 側の IP アドレスを指定する</td>
+</tr>
+<tr>
+<td>UDP / TCP</td>
+<td>相手のどの通信口（ポート）へ、どんな方法で運ぶか</td>
+<td>今回は UDP で 1 件の要求を送る</td>
+</tr>
+<tr>
+<td>SOME/IP</td>
+<td>どの機能を呼び、返事をどう識別するか</td>
+<td>機能の番号と今回の要求番号を付ける</td>
+</tr>
+<tr>
+<td>製品の仕様</td>
+<td>番号やデータの意味をどう決めるか</td>
+<td>この機能は温度読出し、値は 0.1 ℃ 単位と決める</td>
+</tr>
+</tbody>
+</table>
+<h3 id="udp">UDP で独自の電文を決めれば済むのでは？</h3>
+<p>1 組の製品なら、たとえば「01 を送ったら温度を返す」と決めることもできます。では、温度と設定の要求が続き、返事が逆順になったらどうでしょう。左右のカメラや別メーカーの機種が加わると、どの機能への何回目の返事か、失敗をどう伝えるか、どの版なら話が通じるかも決める必要があります。</p>
+<p>製品ごとにこれを設計すると、同じような送受信処理を何度も作ることになります。そこで、製品固有の機能とは切り分けて、こうした処理を共通化するソフトウェアが必要になりました。この役割を <strong>ミドルウェア</strong> と呼びます。</p>
+<h3 id="section-2">当時の既存技術では何が難しかったのか</h3>
+<p>BMW の当時の評価では、一般の分散システム向け技術を持ち込むと、UDP 対応の追加や小型 ECU 向けの機能削減が必要になるなど、次の条件を同時に満たす選択肢が不足していました。</p>
+<ul>
+<li><strong>小型機器にも載ること。</strong> カメラ内の小さなマイコンでも、限られたメモリと処理時間で値をバイト列に変換し、復元したい。</li>
+<li><strong>異なる実装で相互に通信できること。</strong> 車載ソフトウェアの共通基盤である AUTOSAR の通信モデルに合わせながら、別の OS やソフトウェア基盤からも同じ機能を呼び出したい。</li>
+<li><strong>通信の形を選べること。</strong> 返事が要る操作、一方向に送る操作、複数の受信者への通知を扱い、用途に応じて UDP や TCP を使いたい。</li>
+</ul>
+<p><a href="https://some-ip.com/papers/2024-AEC_Ampere_TechnicaEngineering_-_SOMEIP-next-10-years_final_v1.1.pdf#page=4">開発経緯を振り返った Automotive Ethernet Congress の資料（4 ページ）</a> によると、2011 年に BMW で提案作業が始まり、2012 年に標準化団体などへ案が提出されました。2013～2014 年には初期の規格が公開されました。</p>
+<p>SOME/IP の正式名は <strong>Scalable service-Oriented MiddlewarE over IP</strong> です。小型 ECU から高機能な装置まで、IP 上で互いの機能を共通の形式で利用したいという狙いが名前にも表れています。</p>
+<blockquote>
+<p><strong>共通になった部分と、製品ごとに決める部分</strong><br />
+「どの機能への要求か」「どの要求への返事か」を書く位置は共通です。「温度読出しの番号は何番か」「温度 1 目盛りは何 ℃ か」は製品の通信仕様が決めます。SOME/IP 対応と分かっても、任意の ECU の温度をすぐには読めない理由です。</p>
+</blockquote>
+<h2 id="can-uart"><a id="service"></a>2　CAN や UART の経験から「サービス」を理解する</h2>
+<p>CAN で温度を扱ったとき、仕様書で「どの ID の何バイト目に、どの倍率で入っているか」を調べたことがあると思います。SOME/IP でも最後の値の読み方は必要です。その手前に「誰がどんな機能を提供するか」という整理が加わります。</p>
+<table>
+<thead>
+<tr>
+<th>これまでの作業</th>
+<th>SOME/IP で調べること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UART で相手に接続し、コマンドを送る</td>
+<td>相手の IP・ポート・UDP/TCP と、呼び出す機能の番号を確認する</td>
+</tr>
+<tr>
+<td>CAN の通信表から温度を含むフレームを探す</td>
+<td>温度を取得するメソッドや、受け取れるイベントを機能一覧から探す</td>
+</tr>
+<tr>
+<td>LIN のスケジュールや CAN の周期を確認する</td>
+<td>自分から問い合わせるのか、相手から通知されるのか、周期や更新条件を確認する</td>
+</tr>
+<tr>
+<td>信号の位置・符号・倍率を調べる</td>
+<td>本文の並び、型、バイト順、倍率・単位を調べる</td>
+</tr>
+</tbody>
+</table>
+<p>CAN の ID と SOME/IP のサービス ID は一対一には対応しません。たとえば、一つの「カメラ管理」サービスの中に、温度読出し、設定変更、異常通知をまとめられます。どの機能をまとめるかは製品設計で決まります。</p>
+<h3 id="section-3">左右に同じカメラがあったら</h3>
+<table>
+<thead>
+<tr>
+<th>質問</th>
+<th>用語</th>
+<th>架空の例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>何の機能か</td>
+<td>Service ID</td>
+<td>カメラ管理 <code>0x1234</code></td>
+</tr>
+<tr>
+<td>どの提供対象か</td>
+<td>Instance ID</td>
+<td>左 <code>0x0001</code>、右 <code>0x0002</code></td>
+</tr>
+<tr>
+<td>何を頼むか</td>
+<td>Method ID</td>
+<td>温度読出し <code>0x0002</code></td>
+</tr>
+<tr>
+<td>何の知らせか</td>
+<td>Event ID</td>
+<td>温度変化 <code>0x8001</code></td>
+</tr>
+<tr>
+<td>どこへ送るか</td>
+<td>エンドポイント</td>
+<td>IP アドレス、UDP または TCP、ポート番号</td>
+</tr>
+</tbody>
+</table>
+<p>同じ <code>0002</code> でも、右カメラを指す番号と温度読出しを指す番号は別です。<strong>Instance ID は通常の SOME/IP 要求のヘッダーには入りません。</strong> 静的設定やサービス探索で対象と通信先を対応付けてから、その宛先に送ります。電文だけを切り出して左右を判定できないことがあります。</p>
+<p>機能を提供する側がサーバー、利用する側がクライアントです。役割はサービスごとに決まります。一つの ECU が温度を提供し、同時に別の ECU から時刻を取得することもできます。</p>
+<h3 id="section-4">「温度が欲しい」にも複数の実現方法がある</h3>
+<table>
+<thead>
+<tr>
+<th>必要な動作</th>
+<th>通信の形</th>
+<th>どこで完了を判断するか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>今の温度を 1 回読みたい</td>
+<td>Request → Response または Error</td>
+<td>対応する返事を調べる</td>
+</tr>
+<tr>
+<td>返事を定義しない指示を送りたい</td>
+<td>Request No Return（Fire &amp; Forget）</td>
+<td>送信だけでは相手の処理完了は分からない</td>
+</tr>
+<tr>
+<td>更新された温度を継続的に受けたい</td>
+<td>Notification</td>
+<td>購読の成立と、実際の通知受信を別々に確認する</td>
+</tr>
+</tbody>
+</table>
+<p>製品仕様に <strong>Field</strong> が出てくる場合もあります。たとえば「目標温度」という一つの値について、読出し（Getter）、書込み（Setter）、更新通知（Notifier）のうち必要なものを定義します。どれが利用可能かは製品仕様を見ます。</p>
+<h2 id="section-5"><a id="read"></a>3　温度を 1 回読むと、何が流れるのか</h2>
+<p>ここからは SomeIPGateway 同梱の <strong>ST-01</strong> の値を使います。左右のカメラの例とは別の、同じ PC 内で完結する模擬設定です。</p>
+<div class="route" role="group" aria-label="温度読出しの通信経路">
+<div><b>検査アプリ</b><br>温度が知りたい</div>
+<div>HTTP / JSON<br>ReadTemperature →<br>← 25.3 ℃</div>
+<div><b>SomeIP.Server</b><br>名前を番号に変換<br>返事を数値に復元</div>
+<div>SOME/IP / UDP<br>1234・0002 →<br>← 00 FD</div>
+<div><b>模擬 ECU</b><br>固定値を返す</div>
+</div>
+<p>検査アプリから見ると SomeIP.Server は HTTP サーバーです。温度を提供する ECU から見ると、同じ SomeIP.Server が SOME/IP クライアントです。Postman から送った JSON がそのまま ECU に届くわけではありません。</p>
+<ol>
+<li>検査アプリは台名 <code>ST-01</code> と操作名 <code>ReadTemperature</code> を指定します。この二つはゲートウェイ内の名前です。</li>
+<li>ゲートウェイは設定から、サービス <code>1234</code>、メソッド <code>0002</code>、インターフェースのメジャー版 1 を引きます。ID は 16 進数です。</li>
+<li>PC 側の UDP ポート 31001 から模擬 ECU の 32001 へ要求します。両者の IP は自分の PC を指す <code>127.0.0.1</code>。温度読出しの引数は空です。</li>
+<li>模擬 ECU は要求に対応する番号を付け、本文 <code>00 FD</code> を返します。ゲートウェイは設定を使って 25.3 ℃ に換算します。</li>
+</ol>
+<h3 id="section-6">電文を左右に見比べる</h3>
+<p>最初の 16 バイトは送り手と受け手が共通の形式で読むヘッダーです。その後ろが本文（ペイロード）です。以下の数字は 16 進数で、2 桁が 1 バイトです。まず「機能」「対応付け」「本文」の 3 行を比べてください。</p>
+<p>以下は設定から組み立てた説明用の例です。Session ID は仮に 1 としました。Ethernet・IP・UDP のヘッダーは省き、SOME/IP の先頭から示します。項目を開くと役割を読めます。</p>
+<div class="packet">
+<div class="pair"><b>先頭からの位置</b><b>要求　PC → ECU</b><b>応答　ECU → PC</b></div>
+<details open><summary class="pair"><span>0～3　機能</span><code>12 34　00 02</code><code>12 34　00 02</code></summary><p>先頭 2 バイトが Service ID、次の 2 バイトが Method ID。合わせて Message ID です。温度を何度読んでもこの組は同じです。</p></details>
+<details><summary class="pair"><span>4～7　長さ</span><code>00 00 00 08</code><code>00 00 00 0A</code></summary><p>Length は、この欄の直後から末尾までのバイト数です。要求は残りのヘッダー 8 バイト。応答はそれに本文 2 バイトを足した 10（16 進で 0A）。メッセージ全体ではそれぞれ 16、18 バイトです。</p></details>
+<details open><summary class="pair"><span>8～11　対応付け</span><code>01 01　00 01</code><code>01 01　00 01</code></summary><p>Client ID と Session ID を合わせて Request ID と呼びます。この例の Client は 10 進の 257、16 進の 0101 です。同じ温度を続けて読んでも、Session ID が異なればどの回の返事かを区別できます。</p></details>
+<details><summary class="pair"><span>12～13　版</span><code>01　01</code><code>01　01</code></summary><p>最初は SOME/IP のプロトコル版、次はサービスのインターフェースのメジャー版です。今回たまたま両方 1 です。</p></details>
+<details open><summary class="pair"><span>14～15　種類と結果</span><code>00　00</code><code>80　00</code></summary><p>先頭はメッセージ種別で 00 が Request、80 が Response、81 が Error。次が Return Code で、正常応答は 00 です。</p></details>
+<details open><summary class="pair"><span>16～　本文</span><code>なし</code><code>00 FD</code></summary><p>ここから製品固有のデータです。温度や単位を表す文字は入っていません。</p></details>
+</div>
+<h3 id="fd-25.3-c">どうして 00 FD が 25.3 ℃ なのか</h3>
+<p><code>00 FD</code> だけを読んで「温度」とは判断できません。ST-01 の <code>ResponseFields</code> が、符号付き 16 ビット整数（Int16）、上位バイト先頭、倍率 0.1、単位 ℃ と教えてくれます。</p>
+<ul>
+<li>上位の <code>00</code> は 0、下位の <code>FD</code> は 15 × 16 ＋ 13 ＝ 253 です。</li>
+<li>生の整数は 0 × 256 ＋ 253 ＝ 253。これに 0.1 を掛けるので <strong>25.3 ℃</strong> です。</li>
+<li>同じ 2 バイトを逆順に解釈すると <code>FD00</code> になり、符号付きでは −768、換算後は −76.8 ℃ です。返事が来たのに値がおかしいときは、バイト順も確認します。</li>
+</ul>
+<p>SOME/IP の基本ヘッダーは上位バイトから並びます。本文の並びは通信仕様に従います。実際、同じ ST-01 でも目標値の書込み <code>SetTarget</code> は下位バイト先頭です。25.3 ℃ と有効フラグを送る本文は <code>FD 00 01</code> になります。</p>
+<div class="exercise"><b>読み替えの練習</b>　下位バイトだけが FE になったら何 ℃ でしょう。<details><summary>答えと計算を開く</summary><p>00 FE は 254。倍率が同じなら 25.4 ℃ です。ST-03 の温度通知でも、この 2 バイトが使われます。</p></details></div>
+<h2 id="section-7"><a id="sd"></a>4　相手を見つけることと、通知を受け取ること</h2>
+<h3 id="section-8">送り先をどこで知るのか</h3>
+<p>ST-01 はあらかじめ設定された宛先へ送ります。製品が固定設定での直接呼出しを許すなら、毎回相手を探す必要はありません。一方、起動して利用可能になったサービスをネットワーク上で知らせたり、探したりする仕組みが <strong>SOME/IP-SD（Service Discovery）</strong> です。</p>
+<p>たとえば、温度を毎回問い合わせる代わりに、提供側から更新を受け取るとします。以下は ST-03 を念頭に置いた一例です。実機では提供側が先に Offer を送ることもあります。</p>
+<table>
+<thead>
+<tr>
+<th>順序</th>
+<th>やり取り</th>
+<th>ここまでで分かること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>PC → FindService</td>
+<td>指定のサービスとインスタンスを探している</td>
+</tr>
+<tr>
+<td>2</td>
+<td>ECU → OfferService</td>
+<td>ECU がサービスを提供している。版や通信先、有効期間を確認できる</td>
+</tr>
+<tr>
+<td>3</td>
+<td>PC → SubscribeEventgroup</td>
+<td>受けたい通知のグループと受信先を伝えた</td>
+</tr>
+<tr>
+<td>4</td>
+<td>ECU → SubscribeEventgroupAck</td>
+<td>有効期間が正なら購読が認められた。ゼロなら拒否</td>
+</tr>
+<tr>
+<td>5</td>
+<td>ECU → Notification</td>
+<td>実際の値が届いた。ここで初めて本文を読める</td>
+</tr>
+</tbody>
+</table>
+<p>SD は UDP を使います。探索・購読に使うポートと、値をやり取りするサービスのポートは役割が異なります。<strong>Offer が見えても、購読の成立や温度の受信までは分かりません。</strong> 有効期間（TTL）は秒単位で、継続には更新が必要です。通知の送信周期とは別です。</p>
+<h3 id="event-eventgroup">Event と Eventgroup をなぜ分けるのか</h3>
+<p>同じ利用者が必要とする複数の通知をまとめて購読できるようにするためです。グループ番号は「何をまとめて申し込むか」、イベント番号は「今届いた値は何か」を識別します。ST-03 では説明用に一つずつ割り当てています。</p>
+<table>
+<thead>
+<tr>
+<th>購読するグループ</th>
+<th>届くイベント</th>
+<th>本文と意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0001</td>
+<td>8001 温度</td>
+<td>00 FE → 25.4 ℃</td>
+</tr>
+<tr>
+<td>0002</td>
+<td>8002 電圧</td>
+<td>04 E2 → 1250 × 0.01 ＝ 12.50 V</td>
+</tr>
+</tbody>
+</table>
+<p>SomeIPGateway では、HTTP の購読要求が 202 なら受付済みです。台の <code>subscription.active</code> で購読成立を確認し、<code>events</code> で最新値を確認します。最新値は上書きされるので、通知が何回届いたかをこの一覧だけでは数えられません。</p>
+<h3 id="can">CAN の周期送信やカウンターとの関係</h3>
+<p>ST-01 の <code>SampleCommand</code> は、PC が 500 ms ごとに送る応答不要の指示です。先頭バイトの下位 4 ビットを 0～15 で循環させます。これはサンプル製品が本文に持たせたカウンターです。要求と応答を照合する Session ID とは別です。</p>
+<p>イベントの発生条件は、値の変化、周期、特定の状態への移行など製品ごとに決まります。「通知を購読する」と「PC から一定周期で送り続ける」は送信者が違います。</p>
+<h2 id="section-9"><a id="bench"></a>5　実機を前にしたら、何を確認するか</h2>
+<p>最初に製品担当者へ「この製品で、値を変えずに読み出せる項目を一つ教えてください」と依頼します。次にその 1 往復に必要な情報を下の順に埋めます。機密資料は社内で照合すれば足ります。</p>
+<table>
+<thead>
+<tr>
+<th>確認先</th>
+<th>聞くこと</th>
+<th>何に使うか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>接続図・治具担当</td>
+<td>電源、起動条件、コネクタ、100BASE-T1 などの物理規格、変換器</td>
+<td>PC と ECU を物理的に接続できるか</td>
+</tr>
+<tr>
+<td>ネットワーク設計</td>
+<td>PC と ECU の IP、サブネット、使用 NIC、VLAN ID、タグの付与場所</td>
+<td>正しいネットワークに参加できるか</td>
+</tr>
+<tr>
+<td>通信設計</td>
+<td>UDP/TCP、送受信ポート、起動後の待ち時間、PC から提供すべきサービス</td>
+<td>どちらが先に何をするか</td>
+</tr>
+<tr>
+<td>サービス定義</td>
+<td>Service ID、Instance ID、版、Method ID、応答の有無</td>
+<td>目的の機能を選べるか</td>
+</tr>
+<tr>
+<td>電文仕様と正常例</td>
+<td>引数と応答の HEX、型、順序、倍率、単位、無効値、エラー、タイムアウト</td>
+<td>生データと換算値の両方が正しいか</td>
+</tr>
+<tr>
+<td>探索・通知を使う場合</td>
+<td>SD の宛先とポート、通知の受信先、Eventgroup ID、Event ID、TTL、発生条件</td>
+<td>提供、購読、実データを切り分けられるか</td>
+</tr>
+</tbody>
+</table>
+<p>ARXML がある場合は、対象の品番と版、サービス定義、ネットワークへの割付、型定義を含む関連ファイルが揃っているか確認します。XML という拡張子だけでは、上の項目がすべて入っているとは判断できません。</p>
+<h3 id="pc">PC 側でよく迷う点</h3>
+<ul>
+<li><strong>車載 Ethernet と PC の LAN 端子</strong>　100BASE-T1 などを使う製品では、通常の PC 用 LAN 端子と物理規格が異なります。対応インターフェースや変換器が治具側に含まれるか確認します。</li>
+<li><strong>VLAN</strong>　同じ設備のネットワークを論理的に分ける仕組みです。スイッチがタグを扱う構成と PC 側が扱う構成があります。SomeIPGateway の現行設定では PC 側 IP を指定します。VLAN の設定箇所はスイッチ・OS・アダプターの構成で確認します。同一 IP の ECU を複数台つなぐ場合は、PC から送信経路を台ごとに区別できるかも確認します。</li>
+<li><strong>UDP と TCP</strong>　UDP はデータグラム単位で届き、到達や順序を保証しません。TCP は接続上で順序を保つバイト列です。1 回の受信と 1 電文が一致するとは限りません。どちらでも相手の製品処理が成功したかは別に確認します。</li>
+</ul>
+<h3 id="section-10">どこまで成功しているかを切り分ける</h3>
+<table>
+<thead>
+<tr>
+<th>観測したこと</th>
+<th>次に確かめること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ゲートウェイの台が開始済み</td>
+<td>ECU から実際に応答が来たか。開始時点で周期送信が始まる設定にも注意</td>
+</tr>
+<tr>
+<td>HTTP 200 が返った</td>
+<td>応答ありの操作なら <code>type</code>、<code>returnCode</code>、<code>decodeError</code> と本文。応答不要なら相手の処理結果は未確認</td>
+</tr>
+<tr>
+<td>タイムアウトした</td>
+<td>宛先・ポート・起動条件・返事の要否・要求の照合。書込みは既に反映された可能性があるので再送前に確認</td>
+</tr>
+<tr>
+<td>正常応答だが値が変</td>
+<td>型、バイト順、倍率、版、無効値。固定応答の模擬 ECU では設定を変更しても温度は連動しない</td>
+</tr>
+<tr>
+<td>購読済みだが通知が来ない</td>
+<td>変化時だけの通知か、イベントとグループの組、受信先、マルチキャスト経路、購読期限</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-11"><a id="review"></a>6　次の章に進む前に</h2>
+<details class="exercise"><summary>① 同じ温度を続けて 2 回要求しました。返事の Service ID と Method ID は同じです。何で見分けますか？</summary><p>各要求の Client ID と Session ID の組を返事と照合します。メッセージ種別や版、相手も確認します。</p></details>
+<details class="exercise"><summary>② 00 FD という本文だけで 25.3 ℃ と断定できますか？</summary><p>できません。どの操作の応答かを特定し、製品仕様で位置、型、バイト順、倍率、単位などを確認します。</p></details>
+<details class="exercise"><summary>③ SD でカメラが見つかりました。温度はもう届いていますか？</summary><p>提供確認までです。読出しならメソッドを呼び出して応答を確認します。通知なら購読の成立と実際のイベントを確認します。</p></details>
+<p>次は <a href="#Start">01 操作入門</a> です。ST-01 の通信結果に出てくる <code>00FD</code> と <code>25.3</code> が、同じ温度を別の形で示していることに注目してください。内蔵試験だけで読み進められます。</p>
+<h3 id="section-12">仕様を詳しく調べるとき</h3>
+<ul>
+<li><a href="https://www.autosar.org/fileadmin/standards/R24-11/FO/AUTOSAR_FO_PRS_SOMEIPProtocol.pdf">AUTOSAR R24-11　SOME/IP Protocol Specification（PDF）</a>　基本ヘッダー、要求と応答、イベント、Field、データ表現の根拠です。</li>
+<li><a href="https://www.autosar.org/fileadmin/standards/R24-11/FO/AUTOSAR_FO_PRS_SOMEIPServiceDiscoveryProtocol.pdf">AUTOSAR R24-11　SOME/IP Service Discovery Protocol Specification（PDF）</a>　サービス探索、購読、有効期間を調べる資料です。</li>
+<li>製品への適用時は、その製品が採用する仕様の版を優先します。同梱例の値は配布版の <code>Runtime/stations.json</code>、ソース版の <code>src/SomeIP.Server/stations.json</code> で確認できます。SomeIPGateway の対応範囲は「03 仕様書」を参照してください。</li>
+</ul>
+</article>
+<article id='Start'><h1 id="ecu">01　操作入門 ｜ 模擬 ECU の温度を読む</h1>
+<p><strong>ゴール</strong>　自分の PC で、通信開始 → 温度の読出し → 値の送信 → 周期送信の確認 → 停止を一周する。Windows x64 用 Handbook ZIP があれば、車両、外部シミュレーター、Visual Studio は不要。</p>
+<h2 id="section">温度を読み出す前に</h2>
+<p>通信の全体像や温度が 25.3 ℃ になる理由は <a href="#Primer">00 SOME/IP 入門</a> で確認できます。</p>
+<p>CAN で ID とデータを決める作業に加えて、相手の IP アドレスとポートを決める。サービスは機能のまとまり、メソッドは操作、イベントは相手からの通知。本文のバイト列がペイロード。検査アプリからは設定済みの操作名を指定する。アドレスやバイトの並びはゲートウェイの設定にまとめる。</p>
+<table>
+<thead>
+<tr>
+<th>この例の言葉</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ST-01</td>
+<td>1 台分の接続設定。ECU のサービス ID とは別の名前</td>
+</tr>
+<tr>
+<td>ReadTemperature</td>
+<td>温度を問い合わせる操作。サービス 1234、メソッド 0002、メジャー版 1</td>
+</tr>
+<tr>
+<td>00 FD</td>
+<td>応答の 2 バイト。上位バイトから読むと 253。倍率 0.1 を掛けて 25.3 °C</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-1">最初の 5 分</h2>
+<ol>
+<li>ZIP を展開し、<strong>01-Start.cmd</strong> を開く。別のゲートウェイとデスクトップ通信ツールは終了しておく。黒い画面に「SELF-TEST」と「5187」が出たらそのまま待つ。GATEWAY と表示された環境ではこの練習を行わない。</li>
+<li>同じフォルダーの <strong>02-Try.cmd</strong> を実行する。Windows PowerShell の Client.ps1 がローカルの模擬設定であることを確認してから ST-01 を操作する。他のクライアントは操作しない。</li>
+<li>下の出力と照合する。周期の送信回数と末尾の表示は実行時間で変わる。最後が stopped なら次の練習に進める。</li>
+<li>終了時はサーバーの画面で Ctrl+C を押す。クライアントだけを閉じても、開始した台の通信は自動停止しない。</li>
+</ol>
+<pre><code class="language-text">ST-01 started
+ReadTemperature  00FD  25.3 deg C
+SetTarget  FD0001
+Cycle  template=B02A  sent=2  last=B12A
+ST-01 stopped
+</code></pre>
+<p>SetTarget の 25.3 は 253 に換算し、送信設定に従って下位バイトから FD 00、続く 01 が enabled。模擬 ECU は固定応答なので、目標値を変更しても読出し温度は変わらない。</p>
+<h2 id="postman-1">Postman で 1 件ずつ実行する</h2>
+<p>サーバーだけを起動し、FirstRun.postman_collection.json をインポートする。01 の応答で simulation が true、state が stopped であることを確認。02 から順に Send し、05 の後は 1 秒ほど待って 06 の cycles を確認する。最後に必ず 07 を送る。途中で中断した場合も自分で開始した台だけを停止する。</p>
+<pre><code class="language-http">POST http://127.0.0.1:5187/api/v1/stations/ST-01/invoke
+Content-Type: application/json
+
+{&quot;operation&quot;:&quot;ReadTemperature&quot;,&quot;payloadHex&quot;:&quot;&quot;}
+</code></pre>
+<p>開始前にこの要求を送ると 409 not_started が返る。開始後は HTTP 200 に加えて type、returnCode、decodeError、values.temperature を確認する。</p>
+<h2 id="section-2">困ったとき</h2>
+<table>
+<thead>
+<tr>
+<th>状況</th>
+<th>最初に確認すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>接続できない</td>
+<td>01 の画面、5187 の重複、localhost へのプロキシ設定</td>
+</tr>
+<tr>
+<td>401</td>
+<td>サーバー起動時に SOMEIP_API_KEY が設定されていれば Postman の X-Api-Key に同じ値を設定する。キーをコレクションへ保存しない</td>
+</tr>
+<tr>
+<td>409 station_busy</td>
+<td>他の操作が進行中。完了後に台の状態を再取得する</td>
+</tr>
+<tr>
+<td>スクリプトが実行できない</td>
+<td>会社の実行ポリシーは変更せず、上記 Postman 手順を使用する</td>
+</tr>
+<tr>
+<td>02 が途中で止まった</td>
+<td>ST-01 の状態を確認する。停止要求の失敗時には周期送信が継続する場合がある</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-3">ソースから起動する場合</h2>
+<p>VS2022 と .NET 8 SDK を用意し、SomeIPGateway 直下で次を実行する。別の端末で samples/FirstRun/Client.ps1 を実行する。配布版の CMD は Runtime 同梱用。</p>
+<pre><code class="language-powershell">dotnet run --project src/SomeIP.Server -c Release -- --allowSimulation true --port 5187
+</code></pre>
+<p>次は ApiClient/Program.cs の ST-03 購読例を読む。ソースツリーでは tests/ApiClient にある。</p>
+</article>
+<article id='Design'><h1 id="section">02　設計書 ｜ 台ごとに通信を管理する</h1>
+<h2 id="section-1">責務と境界</h2>
+<p>検査ホストが手順・再実行可否・合否・履歴を所有する。SomeIPGateway は設定にある通信を実行し、結果を返す。複数の REST クライアントから同じ台が見えるため、台を使用する担当はホスト側で調停する。</p>
+<pre><code class="language-text">検査ホスト / Postman
+    │ HTTP JSON
+    ▼
+SomeIP.Server ── 設定読込・認証・台の検索
+    └─ Lane [ST-01] ── 1 台単位の排他、接続、最新通知
+        └─ Connection ── PC 側 Peer ⇄ UDP / TCP ⇄ ECU
+             ├─ 周期送信・カウンター
+             └─ UDP のサービス探索・購読
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>実装</th>
+<th>役割と変更時の確認先</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>src/SomeIP.Server/Program.cs</td>
+<td>Kestrel、入力 JSON、HTTP 結果、台ごとの状態と操作</td>
+</tr>
+<tr>
+<td>src/SomeIP.Core/Station.cs、StationDocument.cs</td>
+<td>アドレス、操作、型、周期、SD、重複・範囲の検証</td>
+</tr>
+<tr>
+<td>Connection.cs、Peer.cs、Wire.cs、Packet.cs</td>
+<td>接続の寿命、送受信、要求と応答の照合、バイト列</td>
+</tr>
+<tr>
+<td>PayloadCodec.cs、CompositeCodec.cs、Protection.cs</td>
+<td>倍率、エンディアン、構造体・配列、設定対象の E2E P04</td>
+</tr>
+<tr>
+<td>Cyclic.cs、SdPort.cs、Subscription.cs</td>
+<td>周期送信と購読の更新・終了</td>
+</tr>
+<tr>
+<td>SomeIP.Editor、SomeIP.Import、SomeIP.Desktop</td>
+<td>設定編集、XML 取込、直接通信の開発用ツール。サーバー起動に不要</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-2">一回の読出し</h2>
+<ol>
+<li>サーバーは起動時に stations.json を読み、設定を検証して台別の Lane を用意する。この時点で製品との通信は停止中。</li>
+<li>start が Connection を開く。内蔵試験では PC 側と模擬 ECU 側をローカルに用意する。外部接続で応答がなくても内蔵試験には切り替わらない。</li>
+<li>invoke は名前から送信可能な操作を引き、values または HEX をバイト列に変換する。HTTP 要求から宛先 IP やメソッド ID を自由に変更できない。</li>
+<li>Request は Client、Session、Service、Method、版と応答種別を対応付ける。応答待ちはピアごとに 1 件。一方向送信では ECU の応答を待たない。</li>
+<li>正常な Response を設定に従って復号する。ホストには生の本文も返す。stop は周期・購読を終了し、接続を解放する。</li>
+</ol>
+<h2 id="section-3">同時実行と障害</h2>
+<ul>
+<li>台別の排他は待ち行列を作らず、競合時は 409 を返す。別の台は独立して操作できる。同じ台の stop も競合し得る。</li>
+<li>周期送信は HTTP の寿命から独立する。テンプレート更新時は次回以降の送信で新しい値を使い、タイマーとカウンターを維持する。</li>
+<li>最新通知は台全体と定義済みイベント単位で保持する。連続した通知は上書きされる。取りこぼしを許容できない要件ではホストの取得方式を再検討する。</li>
+<li>タイムアウト直前に相手で処理済みの場合がある。書込みを無条件に再送せず、読出しで結果を確認できる仕様を使う。disconnected からの復旧は stop → start。</li>
+<li>実機の VLAN・NIC・相手側設定は別途確定する。内蔵試験が証明するのは設定に基づくローカル通信である。</li>
+</ul>
+<h2 id="section-4">開発時の検証</h2>
+<p>SomeIPGateway.sln を VS2022 で開く。ソース直下で dotnet test SomeIPGateway.sln -c Release を実行する。tests/SomeIP.Tests が通信と設定、tests/ServerTests が HTTP 境界を扱う。任意の vSomeIP 相互接続試験には native/README.md の C++ 環境と VSOMEIP_FIXTURE が必要。Handbook は内蔵試験用サーバーとクライアント例を収録する。</p>
+</article>
+<article id='Specification'><h1 id="rest-api">03　仕様書 ｜ REST API と通信設定</h1>
+<h2 id="section">接続とモード</h2>
+<p>既定の台一覧は <code>http://127.0.0.1:5187/api/v1/stations</code>。以下の表はこの URL に対する相対パス。<code>{id}</code> は ST-01 などの台名に置換する。JSON は application/json を指定する。本文上限は 262144 バイト。Origin ヘッダーのある要求は拒否される。ブラウザーから直接 API を呼び出す構成は対象外。</p>
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>起動条件</th>
+<th>通信相手</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>内蔵試験</td>
+<td>--allowSimulation true、全台 Simulation=true</td>
+<td>設定内の模擬応答</td>
+</tr>
+<tr>
+<td>外部ループバック</td>
+<td>Simulation=false、ExternalLoopback=true、API キー</td>
+<td>別プロセス</td>
+</tr>
+<tr>
+<td>実機</td>
+<td>Simulation=false、ExternalLoopback=false、API キー</td>
+<td>指定された製品 ECU</td>
+</tr>
+</tbody>
+</table>
+<p>設定パスは --stations、待受 IPv4 は --bind、ポートは --port で指定。SOMEIP_API_KEY があると X-Api-Key が必須。ループバック外の待受では HTTPS とキーが必須で、サーバーは SOMEIP_PFX と必要に応じて SOMEIP_PFX_PASSWORD を使用する。実運用のキーは同梱ファイルに記入しない。</p>
+<h2 id="section-1">操作一覧</h2>
+<table>
+<thead>
+<tr>
+<th>メソッド・相対パス</th>
+<th>要求と結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET （一覧 URL）</td>
+<td>台の配列。name、simulation、transport、operations、events、groups</td>
+</tr>
+<tr>
+<td><code>GET /{id}</code></td>
+<td>state、cycles、subscription、latestEvent、sdPort、e2eRejected</td>
+</tr>
+<tr>
+<td><code>POST /{id}/start</code></td>
+<td>本文なし。接続を開き、設定済み周期を開始。既存接続があれば状態を返す</td>
+</tr>
+<tr>
+<td><code>POST /{id}/invoke</code></td>
+<td>operation 必須。Request、NoReturn または PC 側の Notification を送信</td>
+</tr>
+<tr>
+<td><code>POST /{id}/cycles/update</code></td>
+<td>operation と values または payloadHex。既存と同じバイト長が必要。revision と templateHex を返す</td>
+</tr>
+<tr>
+<td><code>POST /{id}/subscribe</code></td>
+<td>SD 設定が必要。任意の ?group=0001 で対象を指定。202 は受付。subscription.active で成立確認</td>
+</tr>
+<tr>
+<td><code>GET /{id}/events</code></td>
+<td>定義済みイベントの最新値配列。serviceId、eventId、version で絞り込み可能</td>
+</tr>
+<tr>
+<td><code>POST /{id}/unsubscribe</code></td>
+<td>購読解除と最新イベントのクリア</td>
+</tr>
+<tr>
+<td><code>POST /{id}/stop</code></td>
+<td>周期送信と購読の終了、接続解放</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-2">本文と応答</h2>
+<pre><code class="language-json">{&quot;operation&quot;:&quot;SetTarget&quot;,&quot;values&quot;:{&quot;target&quot;:25.3,&quot;enabled&quot;:true}}
+</code></pre>
+<p>values は RequestFields が必要。payloadHex と併用しない。送信値の指定がない invoke は設定の RequestHex を使う。空の本文を明示するなら payloadHex に空文字列を指定する。HEX は 2 桁で 1 バイト、空白可、0x は付けない。未定義の JSON プロパティは使用できない。</p>
+<pre><code class="language-json">{&quot;operation&quot;:&quot;SampleCommand&quot;,&quot;values&quot;:{&quot;flags&quot;:176,&quot;level&quot;:42}}
+</code></pre>
+<p>これは ST-01 の cycles/update 例。周期 500 ms、先頭バイト下位 4 bit は 0～15 の循環カウンター。テンプレート B02A の下位 4 bit は送信時に上書きされる。更新直前のカウンター値で再開する。</p>
+<table>
+<thead>
+<tr>
+<th>応答の項目</th>
+<th>解釈</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>type、returnCode</td>
+<td>応答の種類と ECU 側のコード。正常な読み取りは Response、0</td>
+</tr>
+<tr>
+<td>requestHex、payloadHex</td>
+<td>アプリケーションの送受信本文</td>
+</tr>
+<tr>
+<td>values、decodeError</td>
+<td>型付き復号値と復号エラー。定義がない場合は生データを確認</td>
+</tr>
+<tr>
+<td>clientId、sessionId、elapsedMs</td>
+<td>通信の対応付けと処理時間</td>
+</tr>
+<tr>
+<td>sent、responseExpected</td>
+<td>一方向の場合は true、false。相手の処理完了は保証しない</td>
+</tr>
+</tbody>
+</table>
+<h2 id="http">HTTP 異常時の処置</h2>
+<table>
+<thead>
+<tr>
+<th>状態</th>
+<th>代表例</th>
+<th>処置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td>invalid_hex、invalid_payload、length_mismatch</td>
+<td>型、倍率、桁数、更新対象の長さを確認</td>
+</tr>
+<tr>
+<td>401 / 403</td>
+<td>キー不一致、Host や Origin の制限</td>
+<td>接続先とクライアントのヘッダーを確認</td>
+</tr>
+<tr>
+<td>404</td>
+<td>unknown_station、unknown_operation、unknown_group</td>
+<td>一覧から実際の登録名を取得</td>
+</tr>
+<tr>
+<td>409</td>
+<td>not_started、station_busy、unsubscribe_first</td>
+<td>状態取得、競合解消、必要に応じ購読解除</td>
+</tr>
+<tr>
+<td>502 / 504</td>
+<td>transport_error、timeout_or_cancelled</td>
+<td>接続・処理済みの可能性を確認。必要に応じて停止後に再接続</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-3">設定ファイルの読み方</h2>
+<p>Runtime/stations.json は台の配列。Name は台名、PC と ECU の Address と Port は製品通信の両端、Client はクライアント番号。ServiceId と MethodId は 16 進文字列。Additional は同じ端点の追加操作。RequestFields と ResponseFields はバイト配置順。周期は Cyclic、探索と購読は Discovery、タイムアウトは TimeoutMs で指定する。変更は再起動時に反映する。</p>
+<p>同梱設定は ST-01 が UDP・周期、ST-02 が TCP、ST-03 が UDP・SD 購読の例。PC 側の固定応答や設定済みの通知送信を扱う。SOME/IP-TP、TCP での SD、任意のイベント提供側購読管理、全 AUTOSAR 定義の自動変換は対象外。Import、CustomXml は取込用の架空データ。変換ツールは別途 SomeIP.Import を使用する。</p>
+<h2 id="excel">Excel による直接設定</h2>
+<p>PC からの Request / NoReturn は、通信モニターの「設定を開く…」とサーバーの --stations に同じ .xlsx を指定できる。読み込み時に全シートと参照を検証する。変更後は GUI で開き直すかサーバーを再起動する。台の追加・変更は全台を停止して行う。JSON エディターでは Excel を編集しない。</p>
+<ul>
+<li>「接続先」には台名、モード、通信方式、両端の IPv4 とポート、Client ID、待ち時間を記入。</li>
+<li>「通信操作」には台名、操作名、Service ID、Method ID、版、種別、要求 HEX、模擬応答 HEX、メモを記入。NoReturn 専用、通知購読専用も可。通知だけの場合、通信操作は見出しまで残す。模擬以外では模擬応答を空にする。</li>
+<li>「データ項目」は台名と操作名と方向でまとめ、K 列「並び順」の昇順で固定長の本文を作る。複数項目なら各行に 1～65535 の重複しない整数が必要。旧 10 列形式は行順。整数・浮動小数・Bool・Bytes・Utf8 に対応。空欄の倍率は 1、加算値は 0。ID は 0x0010 などの 16 進 4 桁の文字列。本文も文字列で入力する。</li>
+</ul>
+<p>ひな形の例は BENCH-A の ReadVoltage が 12.50 V、SetTarget の target=20.5 と enabled=true が CD0001。PC 側サービス提供、E2E、複合型は JSON を利用する。単発送信の一時操作は GUI 内だけで、REST から任意 ID は指定できない。</p>
+<h3 id="periodic.xlsx">任意の 2 シート（Periodic.xlsx）</h3>
+<ul>
+<li>周期送信は台名・操作名・周期 ms を指定する。操作の要求 HEX をテンプレートにして start 時に自動開始し、stop で終了する。カウンタのバイト位置は 0 起点、ビット位置は LSB が 0。1 バイト内で幅・初期値・最大値を任意指定できる。cycles/update は実行中の本文を更新し、原本は変更しない。</li>
+<li>通知購読は台名・通知名・Event ID・Group ID・Instance ID を指定する。F 列は模擬用 HEX、G 列は応答の型を使い回す操作名。G 列が空なら「データ項目」に通知名と方向「通知」で独自の形式を指定できる。両方なければ HEX 表示。K 列 Service ID と L 列の版を台ごとに 1 行以上明示する。旧 10 列形式は操作のサービスと版が 1 組のみの場合に限り推定する。UDP で 1 台 1 インスタンス、複数グループに対応。マイナー版 0、TTL 6 秒。模擬以外は H 列に SD マルチキャスト IPv4 が必要。I 列の SD ポートは既定 30490、J 列の模擬 SD ポートは既定 30491。</li>
+<li>subscribe で購読を開始し、unsubscribe で通知受信を終了する。周期送信は継続するため、終了時に stop を呼ぶ。変更の反映にはファイルの再読込が必要。</li>
+</ul>
+<h3 id="section-4">通信せずに設定を検証する</h3>
+<p>配布フォルダーで次を実行するとファイルごとの読込結果を表示する。成功は終了コード 0、1 件以上のエラーは 1、引数なしは 2。サーバー起動や通信開始は行わない。</p>
+<pre><code class="language-powershell">.\Server\SomeIPGateway.exe --validate .\Communication.xlsx .\Periodic.xlsx .\ListenOnly.xlsx
+</code></pre>
+</article></main></html>
+

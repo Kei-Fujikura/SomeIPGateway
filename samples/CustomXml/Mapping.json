@@ -1,0 +1,30 @@
+{
+  "Namespaces": { "d": "urn:sample:device" },
+  "Rows": "/d:Device/d:Service/d:Method",
+  "Group": "../../@name",
+  "Name": "@name",
+  "ServiceId": "../d:Parameter[@name='ServiceId']/@value",
+  "ServiceBase": 10,
+  "MethodId": "@id",
+  "MethodBase": 16,
+  "Version": "../@version",
+  "Protocol": "../@protocol",
+  "Kind": "=Request",
+  "Reference": { "ECU port": "../d:Parameter[@name='Port']/@value" },
+  "RequestFields": {
+    "Rows": "d:Input/d:Item",
+    "Name": "@name",
+    "Type": "@type",
+    "Types": { "U8": "UInt8" }
+  },
+  "ResponseFields": {
+    "Rows": "d:Output/d:Item",
+    "Name": "@name",
+    "Type": "@type",
+    "Types": { "S16": "Int16" },
+    "Endian": "=BE",
+    "Scale": "@factor",
+    "Unit": "@unit"
+  },
+  "ResponseHex": "d:Reply"
+}

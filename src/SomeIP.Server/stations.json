@@ -1,0 +1,505 @@
+[
+  {
+    "Name": "ST-01",
+    "Simulation": true,
+    "PC": {
+      "Address": "127.0.0.1",
+      "Port": 31001,
+      "Client": 257,
+      "ServiceId": "4001",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "A001",
+      "Name": "ReadStation"
+    },
+    "ECU": {
+      "Address": "127.0.0.1",
+      "Port": 32001,
+      "Client": 513,
+      "ServiceId": "1234",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "01050001",
+      "Name": "ReadVersion",
+      "Additional": [
+        {
+          "Name": "ReadTemperature",
+          "ServiceId": "1234",
+          "MethodId": "0002",
+          "Version": 1,
+          "ResponseHex": "00FD",
+          "ResponseFields": [
+            {
+              "Name": "temperature",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Unit": "°C"
+            }
+          ]
+        },
+        {
+          "Name": "SampleCommand",
+          "ServiceId": "1234",
+          "MethodId": "0003",
+          "Version": 1,
+          "Type": "NoReturn",
+          "RequestHex": "0100",
+          "RequestFields": [
+            {
+              "Name": "flags",
+              "Type": "UInt8"
+            },
+            {
+              "Name": "level",
+              "Type": "UInt8"
+            }
+          ]
+        },
+        {
+          "Name": "TemperatureChanged",
+          "ServiceId": "1234",
+          "MethodId": "8001",
+          "Version": 1,
+          "Type": "Notification",
+          "RequestHex": "00FE",
+          "RequestFields": [
+            {
+              "Name": "temperature",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Unit": "°C"
+            }
+          ]
+        },
+        {
+          "Name": "SetTarget",
+          "ServiceId": "1234",
+          "MethodId": "0004",
+          "Version": 1,
+          "RequestHex": "000000",
+          "ResponseHex": "01",
+          "RequestFields": [
+            {
+              "Name": "target",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Endian": "LE",
+              "Unit": "°C"
+            },
+            {
+              "Name": "enabled",
+              "Type": "Bool"
+            }
+          ],
+          "ResponseFields": [
+            {
+              "Name": "accepted",
+              "Type": "Bool"
+            }
+          ]
+        },
+        {
+          "Name": "ExchangeSamples",
+          "ServiceId": "1234",
+          "MethodId": "0005",
+          "Version": 1,
+          "RequestFields": [
+            {
+              "Name": "label",
+              "Type": "Utf8",
+              "Length": 24,
+              "LengthBytes": 1
+            },
+            {
+              "Name": "readings",
+              "Type": "Array",
+              "Length": 4,
+              "LengthBytes": 2,
+              "Element": {
+                "Name": "point",
+                "Type": "Struct",
+                "LengthBytes": 1,
+                "Fields": [
+                  {
+                    "Name": "id",
+                    "Type": "UInt8"
+                  },
+                  {
+                    "Name": "value",
+                    "Type": "Int16",
+                    "Endian": "LE",
+                    "Scale": 0.1
+                  }
+                ]
+              }
+            },
+            {
+              "Name": "tail",
+              "Type": "Bytes",
+              "Length": 16,
+              "LengthBytes": 1
+            }
+          ],
+          "ResponseFields": [
+            {
+              "Name": "label",
+              "Type": "Utf8",
+              "Length": 24,
+              "LengthBytes": 1
+            },
+            {
+              "Name": "readings",
+              "Type": "Array",
+              "Length": 4,
+              "LengthBytes": 2,
+              "Element": {
+                "Name": "point",
+                "Type": "Struct",
+                "LengthBytes": 1,
+                "Fields": [
+                  {
+                    "Name": "id",
+                    "Type": "UInt8"
+                  },
+                  {
+                    "Name": "value",
+                    "Type": "Int16",
+                    "Endian": "LE",
+                    "Scale": 0.1
+                  }
+                ]
+              }
+            },
+            {
+              "Name": "tail",
+              "Type": "Bytes",
+              "Length": 16,
+              "LengthBytes": 1
+            }
+          ],
+          "RequestHex": "00000000",
+          "ResponseHex": "0345435500040301FD0000"
+        }
+      ],
+      "ResponseFields": [
+        {
+          "Name": "major",
+          "Type": "UInt8"
+        },
+        {
+          "Name": "minor",
+          "Type": "UInt8"
+        },
+        {
+          "Name": "build",
+          "Type": "UInt16"
+        }
+      ]
+    },
+    "Transport": "UDP",
+    "TimeoutMs": 2000,
+    "Provide": false,
+    "Cyclic": [
+      {
+        "Operation": "SampleCommand",
+        "IntervalMs": 500,
+        "PayloadHex": "A000",
+        "Counter": {
+          "ByteOffset": 0,
+          "BitOffset": 0,
+          "Bits": 4,
+          "Initial": 0,
+          "Max": 15
+        }
+      }
+    ],
+    "E2eP04": [
+      {
+        "ServiceId": "1234",
+        "MethodId": "0005",
+        "Type": "Request",
+        "DataId": "01234567",
+        "MaxDelta": 16
+      },
+      {
+        "ServiceId": "1234",
+        "MethodId": "0005",
+        "Type": "Response",
+        "DataId": "01234568",
+        "MaxDelta": 16
+      }
+    ]
+  },
+  {
+    "Name": "ST-02",
+    "Simulation": true,
+    "PC": {
+      "Address": "127.0.0.1",
+      "Port": 31002,
+      "Client": 258,
+      "ServiceId": "4001",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "A002",
+      "Name": "ReadStation"
+    },
+    "ECU": {
+      "Address": "127.0.0.1",
+      "Port": 32002,
+      "Client": 514,
+      "ServiceId": "1234",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "01050002",
+      "Name": "ReadVersion",
+      "Additional": [
+        {
+          "Name": "ReadTemperature",
+          "ServiceId": "1234",
+          "MethodId": "0002",
+          "Version": 1,
+          "ResponseHex": "00FD",
+          "ResponseFields": [
+            {
+              "Name": "temperature",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Unit": "°C"
+            }
+          ]
+        },
+        {
+          "Name": "SampleCommand",
+          "ServiceId": "1234",
+          "MethodId": "0003",
+          "Version": 1,
+          "Type": "NoReturn",
+          "RequestHex": "0100",
+          "RequestFields": [
+            {
+              "Name": "flags",
+              "Type": "UInt8"
+            },
+            {
+              "Name": "level",
+              "Type": "UInt8"
+            }
+          ]
+        },
+        {
+          "Name": "TemperatureChanged",
+          "ServiceId": "1234",
+          "MethodId": "8001",
+          "Version": 1,
+          "Type": "Notification",
+          "RequestHex": "00FE",
+          "RequestFields": [
+            {
+              "Name": "temperature",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Unit": "°C"
+            }
+          ]
+        },
+        {
+          "Name": "SetTarget",
+          "ServiceId": "1234",
+          "MethodId": "0004",
+          "Version": 1,
+          "RequestHex": "000000",
+          "ResponseHex": "01",
+          "RequestFields": [
+            {
+              "Name": "target",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Endian": "LE",
+              "Unit": "°C"
+            },
+            {
+              "Name": "enabled",
+              "Type": "Bool"
+            }
+          ],
+          "ResponseFields": [
+            {
+              "Name": "accepted",
+              "Type": "Bool"
+            }
+          ]
+        }
+      ],
+      "ResponseFields": [
+        {
+          "Name": "major",
+          "Type": "UInt8"
+        },
+        {
+          "Name": "minor",
+          "Type": "UInt8"
+        },
+        {
+          "Name": "build",
+          "Type": "UInt16"
+        }
+      ]
+    },
+    "Transport": "TCP",
+    "TimeoutMs": 2000,
+    "Provide": false
+  },
+  {
+    "Name": "ST-03",
+    "Simulation": true,
+    "PC": {
+      "Address": "127.0.0.1",
+      "Port": 31003,
+      "Client": 259,
+      "ServiceId": "4001",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "A003",
+      "Name": "ReadStation"
+    },
+    "ECU": {
+      "Address": "127.0.0.1",
+      "Port": 32003,
+      "Client": 515,
+      "ServiceId": "1234",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "01050003",
+      "Name": "ReadVersion",
+      "Additional": [
+        {
+          "Name": "ReadTemperature",
+          "ServiceId": "1234",
+          "MethodId": "0002",
+          "Version": 1,
+          "ResponseHex": "00FD",
+          "ResponseFields": [
+            {
+              "Name": "temperature",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Unit": "°C"
+            }
+          ]
+        },
+        {
+          "Name": "SampleCommand",
+          "ServiceId": "1234",
+          "MethodId": "0003",
+          "Version": 1,
+          "Type": "NoReturn",
+          "RequestHex": "0100",
+          "RequestFields": [
+            {
+              "Name": "flags",
+              "Type": "UInt8"
+            },
+            {
+              "Name": "level",
+              "Type": "UInt8"
+            }
+          ]
+        },
+        {
+          "Name": "TemperatureChanged",
+          "ServiceId": "1234",
+          "MethodId": "8001",
+          "Version": 1,
+          "Type": "Notification",
+          "RequestHex": "00FE",
+          "RequestFields": [
+            {
+              "Name": "temperature",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Unit": "°C"
+            }
+          ]
+        },
+        {
+          "Name": "SetTarget",
+          "ServiceId": "1234",
+          "MethodId": "0004",
+          "Version": 1,
+          "RequestHex": "000000",
+          "ResponseHex": "01",
+          "RequestFields": [
+            {
+              "Name": "target",
+              "Type": "Int16",
+              "Scale": 0.1,
+              "Endian": "LE",
+              "Unit": "°C"
+            },
+            {
+              "Name": "enabled",
+              "Type": "Bool"
+            }
+          ],
+          "ResponseFields": [
+            {
+              "Name": "accepted",
+              "Type": "Bool"
+            }
+          ]
+        },
+        {
+          "Name": "VoltageChanged",
+          "ServiceId": "1234",
+          "MethodId": "8002",
+          "Version": 1,
+          "Type": "Notification",
+          "RequestHex": "04E2",
+          "RequestFields": [
+            {
+              "Name": "voltage",
+              "Type": "UInt16",
+              "Scale": 0.01,
+              "Unit": "V"
+            }
+          ]
+        }
+      ],
+      "ResponseFields": [
+        {
+          "Name": "major",
+          "Type": "UInt8"
+        },
+        {
+          "Name": "minor",
+          "Type": "UInt8"
+        },
+        {
+          "Name": "build",
+          "Type": "UInt16"
+        }
+      ]
+    },
+    "Transport": "UDP",
+    "TimeoutMs": 2000,
+    "Provide": false,
+    "Discovery": {
+      "InstanceId": "0001",
+      "EventGroup": "0001",
+      "EventId": "8001",
+      "Port": 30490,
+      "SimulationPort": 30491,
+      "TtlSeconds": 6,
+      "IntervalMs": 1000,
+      "Minor": 0,
+      "AdditionalGroups": [
+        {
+          "GroupId": "0002",
+          "EventIds": [
+            "8002"
+          ]
+        }
+      ]
+    }
+  }
+]

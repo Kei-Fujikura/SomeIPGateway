@@ -1,0 +1,27 @@
+[
+  {
+    "Name": "DEMO", "Simulation": false, "ExternalLoopback": true, "TimeoutMs": 1000,
+    "PC": {
+      "Address": "127.0.0.1", "Port": 36101, "Client": 257,
+      "ServiceId": "4001", "MethodId": "0001", "Version": 1, "ResponseHex": ""
+    },
+    "ECU": {
+      "Address": "127.0.0.1", "Port": 36102, "Client": 513,
+      "ServiceId": "1234", "MethodId": "0001", "Version": 1, "ResponseHex": "",
+      "Name": "ReadLevel",
+      "ResponseFields": [ { "Name": "level", "Type": "UInt8" } ],
+      "Additional": [
+        {
+          "Name": "SetLevel", "ServiceId": "1234", "MethodId": "0002", "Version": 1,
+          "RequestFields": [ { "Name": "level", "Type": "UInt8" } ],
+          "ResponseFields": [ { "Name": "level", "Type": "UInt8" } ]
+        },
+        {
+          "Name": "Heartbeat", "ServiceId": "1234", "MethodId": "0003", "Version": 1,
+          "Type": "NoReturn", "RequestHex": "A0"
+        }
+      ]
+    },
+    "Cyclic": [ { "Operation": "Heartbeat", "IntervalMs": 500, "Counter": { "ByteOffset": 0, "Bits": 4 } } ]
+  }
+]

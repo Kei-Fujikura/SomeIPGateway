@@ -1,0 +1,98 @@
+{
+  "info": {
+    "name": "SomeIPGateway Excel 模擬通信 BENCH-A",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "value": "http://127.0.0.1:5187/api/v1/stations/BENCH-A",
+      "key": "station"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 開始",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/start",
+        "header": []
+      }
+    },
+    {
+      "name": "02 電圧",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/invoke",
+        "header": [
+          {
+            "value": "application/json",
+            "key": "Content-Type"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"ReadVoltage\"}"
+        }
+      }
+    },
+    {
+      "name": "03 目標値",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/invoke",
+        "header": [
+          {
+            "value": "application/json",
+            "key": "Content-Type"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"SetTarget\",\"values\":{\"target\":20.5,\"enabled\":true}}"
+        }
+      }
+    },
+    {
+      "name": "04 温度",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/invoke",
+        "header": [
+          {
+            "value": "application/json",
+            "key": "Content-Type"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"ReadTemperature\"}"
+        }
+      }
+    },
+    {
+      "name": "05 一方向",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/invoke",
+        "header": [
+          {
+            "value": "application/json",
+            "key": "Content-Type"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"SendLevel\",\"values\":{\"level\":42}}"
+        }
+      }
+    },
+    {
+      "name": "06 停止",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/stop",
+        "header": []
+      }
+    }
+  ]
+}

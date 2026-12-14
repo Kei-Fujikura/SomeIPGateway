@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Product>SomeIPGateway</Product>
+    <AssemblyName>SomeIPGateway</AssemblyName>
+    <RootNamespace>SomeIP.Server</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SomeIP.Core/SomeIP.Core.csproj" />
+    <Content Update="stations.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

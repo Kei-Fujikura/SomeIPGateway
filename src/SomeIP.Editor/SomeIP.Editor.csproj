@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SomeIP.Core/SomeIP.Core.csproj" />
+    <Content Include="../SomeIP.Server/stations.json" Link="Sample.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Guide.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

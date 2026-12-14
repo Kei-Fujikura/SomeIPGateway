@@ -1,0 +1,106 @@
+SOME/IP XML 取り込み 02  |  独自 XML と REST API の入門
+======================================================
+
+目的と前提
+製品の XML にある「どの値が通信の何を表すか」を社内で設定するための機能です。
+XML の名前から意味や単位を推測する処理はありません。製品データを外部に送る必要はありません。
+Windows と .NET 8 Desktop Runtime（同梱版では追加インストール不要） が必要です。模擬通信には別配布の通信サーバー 06 を使います。
+ARXML の自動判別やタグだけの確認は ImportGuide.txt を参照してください。
+
+1　サンプルを変換する
+ZIP 全体を展開し、SomeIP.Import.exe を開きます。
+「独自 XML 用の設定を選択」で CustomXml/Mapping.json を選択します。
+「XML / ARXML を選択」で CustomXml/Device.xml を選択します。
+「模擬設定 1 件」、ReadTemperature、1234/0010、IMPORT-01 が表示されます。
+ポート 30501 は参考表示です。通信には使いません。
+「保存先を選択」で社内の作業フォルダーを指定します。作成された日時付きフォルダー内の
+stations.json を次の手順で使います。report.txt には機密値が含まれる可能性があります。
+「独自設定を解除」で ARXML 自動判別に戻ります。
+
+2　模擬通信を確認する
+通信サーバー 06 の Server フォルダーで PowerShell を開き、パスを実際の保存先に置き換えます。
+.\SomeIPGateway.exe --allowSimulation true --stations "D:\Demo\Import-日時\stations.json" --port 5187
+
+Postman の Import で CustomXml/Demo.postman_collection.json を読み込み、
+01 start → 02 invoke → 03 stop の順に送ります。ポートを変えた場合は baseUrl も変更します。
+02 の要求本文は {"operation":"ReadTemperature","values":{"channel":2}} です。
+channel は 1 バイトの UInt8 なので、requestHex は 02 です。
+PC 内の模擬相手は Reply に指定した 00EB を返します。上位バイトから読むと 235 です。
+倍率 0.1 で values.temperature が 23.5 になります。これは固定の模擬値です。
+終了はサーバーで Ctrl+C。ポート使用中なら別のサーバーが起動していないか確認します。
+
+3　手元の XML に合わせる
+原本とサンプルは保管し、Mapping.json のコピーをテキストエディターで編集してください。
+設定なしで XML を開くと「タグと属性の一覧」で親子関係を確認できます。
+親子の区別や同名の項目が多い場合は、社内のエディターで XML 本文も確認してください。
+まず RequestFields、ResponseFields、ResponseHex、Reference を省いて、通信 ID を確認します。
+JSON は大文字小文字を区別します。末尾の余分なカンマとコメントは使えません。
+
+例えば名前空間のない XML が次の場合
+<S><M name="Get"><Id>10</Id></M></S>
+
+最小設定の例
+{
+  "Rows": "/S/M",
+  "Name": "@name",
+  "ServiceId": "=1234",
+  "ServiceBase": 16,
+  "MethodId": "Id",
+  "MethodBase": 10,
+  "Version": "=1",
+  "Protocol": "=TCP",
+  "Kind": "=Request"
+}
+
+この例は 1234/000A になります。固定値は必ず仕様で確認してください。
+Rows は操作の繰り返しを表す XPath です。ほかのパスは各操作を起点に書きます。
+・@name は属性、Id は子要素、../@version は親の属性、../../@name は祖父母の属性です。
+・../Parameter[@name='ServiceId']/@value は親にある特定の Parameter の値です。
+・= で始めると固定文字列です。Rows、数値の進数指定、辞書のキーには付けません。
+・xmlns="urn:sample:device" のような既定の名前空間がある場合はサンプルのように
+  Namespaces で接頭辞 d を割り当て、要素名に d: を付けます。名前空間がなければ省きます。
+・単一値のパスは属性、文字列だけを持つ要素、テキストのいずれか 1 件を返す必要があります。
+
+必須項目
+Rows、Name、ServiceId、ServiceBase、MethodId、MethodBase、Version、Protocol、Kind。
+ServiceBase と MethodBase は数値 10 または 16。16 では 0x 付きも使えます。
+Version は十進の 0～255。Protocol は UDP または TCP。Service ID の FFFF は対象外です。
+Kind は Request（応答あり）、NoReturn（応答なし）、Notification（イベント）です。
+独自 XML モードのイベントは上位ビット設定済みの ID を指定してください。
+Request と NoReturn は 0000～7FFF、Notification は 8000～FFFF です。
+
+任意項目
+Group は同じ ID を使う複数の機器を分ける名前です。複数ファイルでも Group、Service ID、
+Version、Protocol が同じ操作をまとめます。名前または ID の重複はグループごと除外します。
+各グループに Request が 1 つ以上必要です。操作の並びで IMPORT 番号が変わるため、
+変換ごとに report.txt で確認します。Reference は表示名と XPath の辞書です。
+指定した参考値も各操作に必要です。IP、ポートなどを自動で設定に反映しません。
+ResponseHex は固定の模擬応答です。XML に例がなければ "=00EB" のように指定できます。
+
+データ定義
+RequestFields と ResponseFields では Rows、Name、Type が必須です。Rows は操作から見た
+項目一覧のパスです。Name、Type などは各項目からの相対パスです。XML の順に詰めます。
+Types は独自型名から次の型名への辞書です。省略時は型名をそのまま使います。
+UInt8/16/32/64、Int8/16/32/64、Float32、Float64、Bool、Bytes、Utf8 に対応します。
+Bytes と Utf8 は Length で固定バイト数を指定します。構造体、配列、可変長は抽出しません。
+Endian は BE（上位から、既定）または LE（下位から）。物理値は生値 × Scale ＋ Offset。
+Scale は既定 1、Offset は既定 0、Unit は任意の単位名です。小数点は . を使います。
+ResponseFields を指定する場合、復号できる ResponseHex も必要です。
+設定した項目一覧は全操作に必要です。項目構成が大きく異なる場合は Rows を絞り、
+設定を分けて別々に変換します。異なる出力の自動結合はしません。
+
+4　エラーと制約
+・対象操作なし → Rows と名前空間、文字の大小を確認します。
+・一部除外 → report.txt の操作番号はファイル内で Rows に一致した順番です。
+  進数、属性と要素、同じパスの重複、データ長、倍率、型対応表を確認してください。
+・読み込み失敗 → JSON 構文や設定項目、XPath、XML の形式を確認してください。
+・変換できても実機との通信は未確認です。暗黙の詰め物、符号、換算、送信方向を元仕様と
+  照合してください。SD、購読、VLAN、周期、カウンタ、E2E は自動生成しません。
+  製品の原本、設定、変換結果はすべて社内の管理対象として扱ってください。
+
+コマンド実行例（展開したフォルダーから）
+ .\SomeIP.Import.exe --out .\Result --map .\CustomXml\Mapping.json .\CustomXml\Device.xml
+--map は --out の出力先の直後に指定します。前回の出力先は再使用しないでください。
+終了コードは ImportGuide.txt を参照してください。
+
+

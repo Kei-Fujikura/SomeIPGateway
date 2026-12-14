@@ -1,0 +1,26 @@
+[
+  {
+    "Name": "VS-01",
+    "Simulation": false,
+    "ExternalLoopback": true,
+    "PC": {
+      "Address": "127.0.0.1",
+      "Port": 31504,
+      "Client": 257,
+      "ServiceId": "4001",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": ""
+    },
+    "ECU": {
+      "Name": "Echo",
+      "Address": "127.0.0.1",
+      "Port": 32504,
+      "Client": 513,
+      "ServiceId": "1234",
+      "MethodId": "0004",
+      "Version": 1,
+      "ResponseHex": ""
+    }
+  }
+]

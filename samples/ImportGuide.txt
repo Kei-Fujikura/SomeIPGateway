@@ -1,0 +1,85 @@
+SOME/IP XML 取り込み 02　使い方
+================================
+
+独自 XML の設定と型付きの通信例は MappingGuide.txt へ。以下は独自設定を解除した状態の手順です。
+
+■ まず架空のファイルで試す
+Windows と .NET 8 Desktop Runtime（同梱版では追加インストール不要） を使います。ZIP はすべて展開してください。
+1. SomeIP.Import.exe を開き、「XML / ARXML を選択」で Sample 内の 2 ファイルを
+   Ctrl キーでまとめて選びます。サンプルは抽出確認用の抜粋で、完全な AUTOSAR モデルではありません。
+2. 「変換結果と注意点」に「参照一致」と「IMPORT-01」が出ます。
+   Interface.arxml が通信 ID、Instance.arxml がサービスの提供元の例です。
+   Instance だけを選ぶと参照未解決になり、設定は生成されません。
+3. 「保存先を選択」で保管場所を選ぶと、日時付きの新しいフォルダーができます。
+   structure.txt はタグ名・属性名・件数の一覧です。値やファイル名を載せません。
+   report.txt はファイル名・サービス名・ID・参照の確認結果と除外理由です。
+   stations.json は変換候補があるときだけ出ます。既存設定とは結合しません。
+   取り込みツールは外部送信もサーバーの起動も行いません。
+   タグ名だけでも機密に当たる場合があります。すべて社内で取り扱ってください。
+
+■ お手元の XML を見分ける
+拡張子が .xml でも選択できます。関連するファイルは同時に選択してください。
+「タグと属性の一覧」で次の順に確認します。
+・AUTOSAR が最上位、名前空間が http://autosar.org/schema/r4.0 または空
+    AUTOSAR 候補です。スキーマの妥当性は検証しません。
+・SOMEIP-SERVICE-INTERFACE-DEPLOYMENT がある
+    サービスの通信 ID とバージョンを探します。以下の対応範囲を参照してください。
+・SERVICE-INTERFACE や ECUC-MODULE-CONFIGURATION-VALUES だけがある
+    操作定義や ECU 設定の可能性があります。担当者に通信 ID と UDP/TCP の対応が
+    記載された Deployment 定義の有無を社内で確認してください。
+・一般 XML / 未対応形式
+    独自 XML も構造を確認できます。設定は生成しません。
+    例として <Parameter name="ServiceId" value="1234"/> の場合、一覧には
+    Parameter、@name、@value が出ます。値が十進か十六進かは作成元に確認が必要です。
+    独自設定を作成する際は、親要素、タグか属性か、進数、単位、参照先との対応を整理し、
+    社内規定の範囲で架空の名前と値を用いたサンプルで試せます。原本の共有は不要です。
+・読み込み失敗
+    壊れた XML、DTD 付きファイル、128 ファイルまたは合計 128 MiB の上限超過などは
+    一括処理を中止します。ファイルを分けて原因を確認してください。
+
+■ 変換の範囲
+CAN の ID に相当する識別情報を、サービスと個別の操作に分けて扱います。
+操作名には Deployment の SHORT-NAME を使います。
+・SERVICE-INTERFACE-ID と SERVICE-INTERFACE-VERSION 配下の MAJOR-VERSION が必要です。
+・SOMEIP-METHOD-DEPLOYMENT の METHOD-ID は 0～32767 を Request と仮定します。
+・SOMEIP-EVENT-DEPLOYMENT の EVENT-ID は ECU からの Notification と仮定します。
+  32768 未満は最上位ビットを立てて記録します。例　1 → 8001。元の定義と照合してください。
+・各操作に TRANSPORT-PROTOCOL の UDP または TCP が必要です。
+  数値は十進、0x 付きは十六進です。例　4660 → 設定ファイルの "1234"。
+・Deployment ごとに UDP と TCP を分けます。先頭に Request が必要なため
+  Event だけの通信方式はレポートに残します。重複した定義パスや操作名、ID は除外対象です。
+・提供側 Instance の絶対パス参照は読み込んだ Deployment と照合します。
+  Machine Mapping の UDP-PORT / TCP-PORT と提供 Instance への参照、Instance、Minor Version、EventGroup ID は参考表示のみです。Field は対象外です。
+  複数ファイルに分割された同一 Deployment の部分定義はマージしません。
+
+■ サーバー 06 で模擬通信する
+サーバーは別配布です。Server フォルダーで PowerShell を開き、保存したパスに置き換えます。
+.\SomeIPGateway.exe --allowSimulation true --stations "D:\Demo\Import-日時\stations.json" --port 5187
+
+Postman で次の 3 件を順に送ります。1 と 3 は本文なしです。
+1. POST http://127.0.0.1:5187/api/v1/stations/IMPORT-01/start
+2. POST http://127.0.0.1:5187/api/v1/stations/IMPORT-01/invoke
+   Body を raw、JSON に設定
+   {"operation":"ReadName","payloadHex":""}
+   サンプルの応答は type が Response、serviceId が 1234、methodId が 0010、
+   returnCode が 0、payloadHex は空です。実機からの読み出し値はありません。
+3. POST http://127.0.0.1:5187/api/v1/stations/IMPORT-01/stop
+最後にサーバーのコンソールで Ctrl+C を押します。
+
+■ 実機用設定の前に
+出力は Simulation=true、Provide=false、127.0.0.1、ポート 34001 からの連番です。
+PC の Placeholder は模擬用です。通信相手は ECU が提供側という仮定です。
+Simulation の切り替えだけで実機用にはできません。社内で以下を確認してください。
+□ 提供側、要求応答の有無、引数と戻り値の順序・型・バイト順・長さ、Field の扱い
+□ 物理接続と変換器、VLAN と NIC、IP、ポート、Client ID、Instance ID
+□ 固定接続か SD か、イベント購読と更新間隔、周期送信、カウンタや E2E の要否
+通信サーバーの API 説明書に従って別の設定に反映してください。自動設定は行いません。
+
+■ 一括変換例（開発者向け、展開先の PowerShell から実行）
+ .\SomeIP.Import.exe --out .\Result .\Sample\Interface.arxml .\Sample\Instance.arxml
+毎回新しい出力先を指定してください。同名ファイルは上書きしません。
+終了コード　0 設定あり（一部除外の可能性あり）、3 レポートのみ、2 引数不正、1 処理失敗。
+失敗時は途中まで出力されたファイルを利用しないでください。
+
+
+

@@ -1,0 +1,117 @@
+{
+  "info": {
+    "name": "SOME/IP Gateway • External ECU",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "apiKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 通信開始",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5189/api/v1/stations/DEMO/start",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "02 初期値を読む",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5189/api/v1/stations/DEMO/invoke",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"ReadLevel\"}"
+        }
+      }
+    },
+    {
+      "name": "03 75 を書く",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5189/api/v1/stations/DEMO/invoke",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"SetLevel\",\"values\":{\"level\":75}}"
+        }
+      }
+    },
+    {
+      "name": "04 再読込",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5189/api/v1/stations/DEMO/invoke",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"ReadLevel\"}"
+        }
+      }
+    },
+    {
+      "name": "05 周期送信の状態",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5189/api/v1/stations/DEMO",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "06 停止",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5189/api/v1/stations/DEMO/stop",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    }
+  ]
+}
+

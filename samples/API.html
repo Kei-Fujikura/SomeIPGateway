@@ -1,0 +1,204 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOME/IP 通信サーバ 06 ｜ REST API 操作・設定仕様</title>
+<style>
+body{margin:0;background:#eff4f6;color:#17354d;font:16px/1.8 "Yu Gothic UI",Meiryo,sans-serif}main{max-width:900px;background:white;margin:auto;padding:3% 6% 7%}
+small,a,h3{color:#006960}h1{line-height:1.35}h2{border-top:2px solid #087a77;margin:2em 0 .5em;padding-top:.5em;font-size:1.38em}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px}pre,code{font-family:Consolas,monospace}pre{padding:16px;background:#112f44;color:#dcf9ee;overflow:auto;line-height:1.55}table{width:100%;border-collapse:collapse}
+td,th{vertical-align:top;padding:9px;text-align:left;border-bottom:1px solid #d2dde3}th{background:#e6eff3}td:first-child{min-width:9em;font-weight:bold}
+aside{padding:12px 16px;background:#e0f4ef;border-left:4px solid #087a77}li{padding:4px}h2,h3{break-after:avoid}tr,pre,aside{break-inside:avoid}
+@media print{body{font-size:10pt}pre{color:#17354d;background:white;white-space:pre-wrap}nav{display:none}}
+</style><main>
+<small>SOME/IP SERVER　06　｜　Windows ・ .NET 8</small>
+<h1>Postman から車載機器と通信する</h1>
+<p>上位アプリが HTTP で操作を依頼し、サーバが SOME/IP 電文を送受信します。判定や記録は呼び出し側で行います。演習では PC 内で模擬 ECU が動きます。LAN ケーブルや実機は不要です。</p>
+<nav><a href="#first">最初の送信</a><a href="#api">API 一覧</a><a href="#types">型付き JSON</a><a href="#update">周期の変更</a><a href="#cycle">周期とカウンタ</a><a href="#event">最新通知</a><a href="#advanced">配列と E2E</a><a href="#network">マルチキャストと VLAN</a><a href="#setup">社内設定</a><a href="#error">エラー</a></nav>
+<h2 id="first">01　模擬通信で 1 往復する</h2>
+<ol><li>ZIP を展開します。ランタイム同梱版は追加インストール不要です。通常版ではサーバに ASP.NET Core Runtime 8（Windows x64）、クライアントに .NET Runtime 8 が必要です。WPF は起動不要です。同じ台を使っている WPF や別のサーバは先に停止してください。</li>
+<li>Server フォルダーの <b>SomeIPGateway.exe --allowSimulation true</b> で内蔵テストを起動します。製品接続ではこのオプションを外し、Simulation=false の設定だけを指定します。コンソールが開いている間、既定では http://127.0.0.1:5187 で待ち受けます。この段階では全台停止中です。</li>
+<li>Postman デスクトップで Import を選び、SomeIP.postman_collection.json を読み込みます。01 を Send し、3 台とも simulation が true であることを確認します。サンプルは模擬用です。実機に対して一括実行しないでください。</li>
+<li>02 を送信すると ST-01 が通信を開始します。同時に 500 ms ごとの周期送信も始まります。03 を送信すると温度が返り、05 で周期送信の状態を確認できます。終わったら 06 で停止します。</li>
+<li>模擬 TCP の接続元ポートは再接続できるよう OS が選びます。実機の TCP 接続元と待受ポートは設定値です。07～09 は TCP、10～14 はイベント購読です。15～19 は型付き送信と周期更新、20～27 は 2 グループの購読と絞り込み、28～32 は可変長データと E2E の演習です。終了時は使用した台ごとに stop を送り、サーバで Ctrl+C を押します。Postman を閉じただけでは周期送信は止まりません。</li></ol>
+<aside>自動で試すには、既定の模擬サーバを起動し、全台停止中に Client フォルダーで <code>.\ApiClient.exe</code> を実行します。成功時は HTTP smoke OK が表示されます。引数にポート番号を指定できます。同梱の設定専用です。</aside>
+<h3>Postman で手入力する場合</h3>
+<p>次の順に送ります。start と stop は Body なし。invoke は Body → raw → JSON を選びます。HEX はデータ部のみで、SOME/IP ヘッダーはサーバが付けます。</p>
+<pre>POST http://127.0.0.1:5187/api/v1/stations/ST-01/start
+
+POST http://127.0.0.1:5187/api/v1/stations/ST-01/invoke
+Content-Type: application/json
+
+{"operation":"ReadTemperature","payloadHex":""}
+
+POST http://127.0.0.1:5187/api/v1/stations/ST-01/stop</pre>
+<p>応答例です。sessionId と elapsedMs は毎回変わります。模擬の 00FD は十進で 253、架空の倍率 0.1 で 25.3 ℃ です。型定義があれば、元の HEX と変換後の値を両方返します。</p>
+<pre>{
+  "operation":"ReadTemperature", "type":"Response",
+  "serviceId":"1234", "methodId":"0002",
+  "clientId":257, "sessionId":123, "returnCode":0,
+  "requestHex":"", "payloadHex":"00FD", "elapsedMs":2.4,
+  "values":{"temperature":25.3}, "decodeError":null
+}</pre>
+<h2 id="api">02　API 一覧</h2>
+<p>共通部分は <code>/api/v1/stations</code>。{id} を設定の Name に置き換えます。台名と操作名は大文字小文字を区別します。台名には ST-01 のような短い英数字とハイフンを推奨します。</p>
+<table><tr><th>メソッドと後続パス</th><th>内容</th></tr>
+<tr><td>GET（共通部分のみ）</td><td>台名、模擬フラグ、通信種別、周期設定数、送信可能な操作名、既定データ、項目定義、イベント、グループを返します。</td></tr>
+<tr><td>GET /{id}</td><td>state、cycles、subscription、latestEvent の現在値。started はソケット開始を示し、製品応答の保証はありません。</td></tr>
+<tr><td>POST /{id}/start</td><td>接続と設定済みの周期送信を開始。起動中の再要求は現在の状態を返します。disconnected は stop 後に再度 start してください。</td></tr>
+<tr><td>POST /{id}/invoke</td><td>operation は必須。values と payloadHex は択一。両方省略時は RequestHex、空文字列は 0 バイト。空白は無視。Request は応答待ち、NoReturn と PC 発行 Notification は送信完了時に sent=true、responseExpected=false を返します。</td></tr>
+<tr><td>POST /{id}/cycles/update</td><td>稼働中の周期送信のデータを変更。operation と、values または payloadHex が必須です。</td></tr>
+<tr><td>GET /{id}/events</td><td>定義済みイベントごとの最新値を取得。serviceId、eventId、version で絞り込めます。</td></tr>
+<tr><td>POST /{id}/subscribe</td><td>探索と購読を非同期で開始。HTTP 202 は受付を示します。状態は GET で確認します。</td></tr>
+<tr><td>POST /{id}/unsubscribe</td><td>購読更新を止め、解除を試みます。単発と周期送信は続きます。</td></tr>
+<tr><td>POST /{id}/stop</td><td>購読と周期送信を止め、通信を閉じます。停止済みでも呼べます。</td></tr></table>
+<p>台の接続状態は全クライアントで共通です。操作担当を決めてください。同じ台への同時 HTTP 操作には 409 を返します。別の台を並行操作できます。API 応答、周期の最新値、最新イベントは DB に保存しません。</p>
+<h2 id="types">02 補足　信号名と物理値で送受信する</h2>
+<p>まず 15 で ST-01 を開始し、16 を実行します。温度を 25.3 ℃ に指定し、有効フラグを立てる模擬例です。単位記号は送信しません。</p>
+<pre>POST /api/v1/stations/ST-01/invoke
+{"operation":"SetTarget","values":{"target":25.3,"enabled":true}}</pre>
+<p>requestHex が FD0001、payloadHex が 01、values.accepted が true になります。25.3 ÷ 0.1 = 253 で、16 ビットの 00 FD を下位バイトから並べると FD 00 です。末尾の 01 は true を示します。模擬応答は固定です。実機の動作や反映を保証する値ではありません。</p>
+<h3>stations.json の設定例</h3>
+<pre>{
+  "Name":"SetTarget", "ServiceId":"1234", "MethodId":"0004",
+  "Version":1, "RequestHex":"000000", "ResponseHex":"01",
+  "RequestFields":[
+    {"Name":"target","Type":"Int16","Endian":"LE","Scale":0.1,"Unit":"°C"},
+    {"Name":"enabled","Type":"Bool"}
+  ],
+  "ResponseFields":[{"Name":"accepted","Type":"Bool"}]
+}</pre>
+<p>端点の先頭操作、または Additional 内の各操作に指定します。RequestFields は要求・一方向送信・通知に使い、ResponseFields は正常応答に使います。JSON の values 内で名前の大文字小文字を区別します。項目順は設定配列の順です。すき間、区切り、長さヘッダーを自動では追加しません。未使用部分も Bytes などで明示します。</p>
+<table><tr><th>Type</th><th>入力と表現</th></tr>
+<tr><td>UInt8 / 16 / 32 / 64<br>Int8 / 16 / 32 / 64</td><td>例は UInt16 と Int32。符号なし・ありの整数。Scale は既定 1、Offset は既定 0。受信値 = 生値 × Scale + Offset。送信時は逆算し、整数で表せない場合や範囲外なら 400 を返します。64 ビットの大きな値は JSON クライアントの数値精度に注意し、必要に応じ HEX を使用します。</td></tr>
+<tr><td>Float32 / Float64</td><td>単精度・倍精度の有限値。Scale と Offset に対応。浮動小数点丸めがあります。</td></tr>
+<tr><td>Bool</td><td>JSON の true または false。1 バイトで 01 または 00。</td></tr>
+<tr><td>Bytes</td><td>Length バイトちょうどの HEX 文字列。例は Length が 2 の場合の "AB00"。</td></tr>
+<tr><td>Utf8</td><td>Length は文字数ではなくバイト数。固定長 UTF-8。末尾をゼロで埋め、受信時に除去します。埋め込み NUL は不可です。</td></tr></table>
+<p>数値の Endian は BE（既定、上位から）または LE（下位から）。Unit は表示用です。固定長のほか、下記の LengthBytes、Struct、Array を使えます。</p>
+<aside>values には定義した全項目が必要です。余分な項目、型違い、payloadHex との併記は送信前に拒否します。従来の HEX 指定は型変換を通さず送ります。受信時に長さが違えば decodeError が length_mismatch、不正値なら invalid_field と項目名を返し、元の HEX は残します。型未定義・エラー応答では values は null です。</aside>
+<h2 id="cycle">03　周期送信とサイクルカウンタ</h2>
+<p>Server/stations.json の台ごとに Cyclic を設定します。不要なら省略または空配列にします。次は ST-01 の例です。初回は通信開始から約 500 ms 後です。</p>
+<pre>"Cyclic": [{
+  "Operation":"SampleCommand",
+  "IntervalMs":500,
+  "PayloadHex":"A000",
+  "Counter":{"ByteOffset":0,"BitOffset":0,"Bits":4,"Initial":0,"Max":15}
+}]</pre>
+<pre>送信回数     1       2       3       …      16      17
+データ       A0 00   A1 00   A2 00   …      AF 00   A0 00
+上位4ビット  1010    1010    1010           1010    1010
+下位4ビット  0000    0001    0010           1111    0000</pre>
+<table><tr><th>設定</th><th>意味</th></tr>
+<tr><td>Operation</td><td>PC が送信する操作名。ECU 側の Request / NoReturn または PC 側の Notification。複数の設定は配列に追加。同一台で同じ周期操作名を重複指定できません。</td></tr>
+<tr><td>IntervalMs</td><td>10～3600000 ms。Windows のタイマーで実行します。厳密な周期保証はありません。Request は前回の応答を待ちます。遅延したタイマーの複数回分はまとめられます。</td></tr>
+<tr><td>PayloadHex</td><td>送信するデータ部。省略時は操作の RequestHex。単発 invoke は周期設定を変更しません。</td></tr>
+<tr><td>Counter</td><td>省略時は毎回同じデータ。ByteOffset は先頭を 0 としたバイト位置。BitOffset はそのバイトの最下位ビットを 0 とした位置。Bits は 1～8。1 バイト内に収めます。</td></tr>
+<tr><td>Initial / Max</td><td>十進。初期値から 1 ずつ増やし、Max の次は 0。Max 省略時は幅の最大値。停止して再開すると Initial に戻ります。</td></tr></table>
+<p>これは製品のペイロード内の任意のカウンタです。SOME/IP の Session ID は別に自動管理します。E2eP04 を有効にすると、この処理の後で別の P04 カウンタと CRC を付加します。</p>
+<p>GET の cycles に sent、lastPayloadHex、lastReplyHex、returnCode、error を返します。sent は一方向なら送信完了数、Request なら応答を受けた回数です。相手の受信回数とは限りません。タイムアウト、送信異常、異常応答では該当する周期処理を停止し、error に理由を残します。再開は台を stop → start します。停止時にこれらの値は消えます。</p>
+<h3 id="update">稼働中の周期データを変更する</h3>
+<p>17 を送信します。次の 2 例は同じ内容です。どちらか一方を使ってください。</p>
+<pre>POST /api/v1/stations/ST-01/cycles/update
+{"operation":"SampleCommand","values":{"flags":176,"level":42}}
+
+POST /api/v1/stations/ST-01/cycles/update
+{"operation":"SampleCommand","payloadHex":"B02A"}</pre>
+<p>応答の revision は受け付けた変更番号です。500 ms 以上待って 18 を送信し、cycles の appliedRevision と照合します。送信準備済みの電文は変更されません。データは次の周期でまとめて切り替わり、カウンタの位置は自動的に上書きされます。</p>
+<pre>変更前   A3 00   A4 00
+変更後   B5 2A   B6 2A   B7 2A ...</pre>
+<p>設定時と同じ長さのデータ全体を指定します。間隔・ビット位置はそのままです。複数の変更が次の周期までに届いた場合は最後の変更が有効です。更新はメモリ上だけで、19 で停止して再開すると設定ファイルの値に戻ります。周期 Request の復号結果は cycles の lastReply.values に出ます。</p>
+<h2 id="event">04　複数グループを購読して最新値を読む</h2>
+<ol><li>20 と 21 で ST-03 を start → subscribe します。引数なしでは全設定グループに購読を要求します。202 は受付です。GET /api/v1/stations/ST-03 の subscription.active が true ならすべてのグループの受理を確認済みです。</li>
+<li>1 秒以上待って 22 を送信します。温度 8001 の 25.4 ℃ と電圧 8002 の 12.5 V が別の行で返ります。通知順は一定とは限りません。23 は電圧だけを取得します。</li>
+<li>24 で購読解除し、25 でグループ 0002 だけを選びます。1 秒以上待って 26 を送ると模擬環境では電圧だけが返ります。最後に 27 で停止します。</li></ol>
+<pre>GET  /api/v1/stations/ST-03/events
+GET  /api/v1/stations/ST-03/events?serviceId=1234&amp;eventId=8002&amp;version=1
+POST /api/v1/stations/ST-03/unsubscribe
+POST /api/v1/stations/ST-03/subscribe?group=0002</pre>
+<p>serviceId と eventId は 4 桁の HEX、version は十進です。条件に一致する受信済みの定義がなければ空配列です。各要素には name、serviceId、eventId、version、payloadHex、values、decodeError、receivedUtc、count が含まれます。count はそのイベントの受信回数です。以前の latestEvent は互換用に台全体の直近 1 件を返します。</p>
+<h3>SD 設定を拡張する</h3>
+<pre>"Discovery":{
+  "InstanceId":"0001","EventGroup":"0001","EventId":"8001",
+  "AdditionalGroups":[{"GroupId":"0002","EventIds":["8002"]}],
+  "Port":30490,"SimulationPort":30491,"TtlSeconds":6,
+  "IntervalMs":1000,"Minor":0
+}</pre>
+<p>各 Event ID は ECU の Additional に Notification として定義します。先頭グループ内のイベントを増やすには Discovery に AdditionalEventIds（HEX 文字列の配列）を追加します。同じサービス・インスタンス・版の複数グループに対応します。PC の SD 広告とマルチキャスト受信は個別に有効化します。TCP の SD は未対応です。</p>
+<p>全グループの Ack が揃うと購読中になります。最短の残存時間を基準にまとめて更新します。1 件でも拒否または時間切れなら全体を停止し、各グループに解除を試みます。別のグループに切り替えるときは先に unsubscribe を送ります。複数グループから同じイベントが通知されても、最新値はイベント単位です。</p>
+<aside>最新値は受信した通知を示し、購読の有効性を保証しません。受信時刻と active を確認してください。新規購読、解除、通信停止で最新値を消去します。解除後に機器から自発送信があれば再度表示します。イベントの全件保存や再配送は行いません。</aside>
+<h2 id="advanced">04 補足　構造体と配列を送る</h2>
+<p>Postman 28 で ST-01 を開始し、29 を送信します。以下は 2 件の測定値を積んだ可変長配列です。既存の invoke で送信できます。</p>
+<pre>POST /api/v1/stations/ST-01/invoke
+{
+  "operation":"ExchangeSamples",
+  "values":{
+    "label":"PC",
+    "readings":[{"id":1,"value":25.3},{"id":2,"value":-1.2}],
+    "tail":"AABB"
+  }
+}</pre>
+<table><tr><th>データ部</th><th>読み方</th></tr>
+<tr><td>02 50 43</td><td>1 バイトの長さ 2、UTF-8 の PC。</td></tr>
+<tr><td>00 08</td><td>配列の中身は 8 バイト。要素数の 2 とは違います。</td></tr>
+<tr><td>03 01 FD 00</td><td>構造体本体は 3 バイト。ID 1、リトルエンディアンの 253、倍率 0.1。</td></tr>
+<tr><td>03 02 F4 FF</td><td>ID 2、符号付き 16 ビットの −12、倍率 0.1。</td></tr>
+<tr><td>02 AA BB</td><td>末尾 2 バイトのバイナリ。</td></tr></table>
+<p>requestHex は 02504300080301FD000302F4FF02AABB。固定の模擬応答は label が ECU、readings が 1 件です。30 は空文字列と空配列を送り、31 で e2eRejected を確認し、32 で停止します。</p>
+<h3>型定義の書き方</h3>
+<pre>{"Name":"readings","Type":"Array","Length":4,"LengthBytes":2,
+ "Element":{"Name":"point","Type":"Struct","LengthBytes":1,
+  "Fields":[{"Name":"id","Type":"UInt8"},
+            {"Name":"value","Type":"Int16","Endian":"LE","Scale":0.1}]}}</pre>
+<ul><li>Struct は Fields の順に連結します。Array は Element に 1 要素の型を定義します。Element にも Name が必要です。自動パディングはありません。</li>
+<li>LengthBytes は 0（既定）、1、2、4 のいずれかです。0 の場合は長さ欄なし。それ以外は直後の本体バイト数をビッグエンディアンで付けます。長さ欄自体は数えません。Struct の長さ欄は任意です。</li>
+<li>Array の Length は要素数、Bytes と Utf8 の Length はバイト数です。長さ欄があれば最大、なければ固定です。可変長 Utf8 は BOM・終端・パディングを自動追加しません。最大データ長が通信上限を超える設定は起動時に拒否します。</li>
+<li>周期送信の差し替えは直列化後のサイズが元の設定と同じ場合だけです。サイズが変わる通信には単発送信を使用します。</li></ul>
+<h3>E2E Profile 4 の設定範囲</h3>
+<pre>"E2eP04":[
+ {"ServiceId":"1234","MethodId":"0005","Type":"Request","DataId":"01234567","MaxDelta":16},
+ {"ServiceId":"1234","MethodId":"0005","Type":"Response","DataId":"01234568","MaxDelta":16}
+]</pre>
+<p>台の直下に配列で指定します。ServiceId、MethodId、Version（既定 1）、Type の一致する電文だけを処理します。Type は Request、NoReturn、Notification、Response。DataId はインスタンス分も含む最終的な 32 ビット値を HEX 文字列で指定し、台内で重複させません。</p>
+<p>API の HEX は保護ヘッダーを除いたアプリデータです。SOME/IP の 16 バイトヘッダー直後に、保護部の長さ 2 バイト、カウンタ 2、Data ID 4、CRC 4 をビッグエンディアンで追加します。長さはこの 12 バイトを含みます。CRC32P4 の対象は保護部のうち CRC 欄を除く部分です。データ上限は UDP 1380 バイト、TCP 65523 バイトです。</p>
+<p>送信カウンタは Initial（既定 0）から開始して 65535 の次は 0。受信は最初の正しい値を基準とし、以降の前進量 1～MaxDelta（既定 16）を受理します。接続終了で初期化します。長さ・ID・CRC・カウンタが不正な電文は破棄し、台の GET で e2eRejected を増やします。応答が破棄された場合はタイムアウトになり得ます。復帰できない場合は相手の状態を確認して stop → start します。</p>
+<aside>対応はデータ先頭に置く P04 の保護処理に限定しています。他のプロファイル、任意オフセット、AUTOSAR 全体の受信状態機械、機能安全認証は対象外です。実機の既知電文で照合するまで検査用途には適用しないでください。</aside>
+<h2 id="network">04 補足　マルチキャスト・サービス広告・VLAN</h2>
+<p>以下は実機用設定の抜粋です。アドレスと名前は例です。模擬設定に追加する必要はありません。通信開始時にグループ参加と PC の広告が始まるため、使用する項目だけ指定します。</p>
+<pre>"Simulation":false,
+"Interface":"Bench-A",
+"Transport":"UDP",
+"Provide":true,
+"Discovery":{
+  "InstanceId":"0001","EventGroup":"0001","EventId":"8001",
+  "Port":30490,"Multicast":"239.254.8.10","ReceiveMulticast":true
+},
+"EventMulticast":{"Address":"239.254.8.12","Port":33519},
+"Offer":{"InstanceId":"0001","Multicast":"239.254.8.10",
+         "Port":30490,"Minor":0,"IntervalMs":1000,"TtlSeconds":4}</pre>
+<table><tr><th>項目</th><th>動作</th></tr>
+<tr><td>Interface</td><td>Windows の NIC 名または ID。PC.Address がその NIC の IPv4 であることを照合し、UDP と TCP 接続開始時の送信先インターフェースを指定します。TCP 待受は PC.Address にバインドします。</td></tr>
+<tr><td>ReceiveMulticast</td><td>Discovery のマルチキャスト広告も受信します。既定 false。Offer と併用する場合は同じグループ・ポートで 1 つの SD ソケットを共有します。設定した ECU の IP と SD ポートからの提供情報に限定します。</td></tr>
+<tr><td>EventMulticast</td><td>通知用 IPv4 グループ 1 組に参加します。ECU.Address と ECU.Port、受信 NIC、宛先グループが一致する単独 Notification だけを受け取ります。SD Ack のマルチキャスト指定が設定と違えば購読を停止します。SD とデータのポートは分けてください。</td></tr>
+<tr><td>Offer</td><td>PC 先頭の ServiceId、Version、固定 UDP ポートを周期広告します。Provide が必要です。対象 ECU の FindService に応答し、stop 時に TTL 0 を送信します。GET の sdPort.offersSent、error で確認できます。PC 提供側のイベント購読管理、自動的な相手ポート変更は含みません。</td></tr></table>
+<p>製品の IP が重複する場合、検査台ごとに異なる VLAN と NIC を設備で用意します。1 台の Windows で扱うには、Interface と PC.Address の両方を台ごとに変え、マルチキャスト待受ポートを重複させないでください。PC アドレスや SD ポートを共通にする場合は VLAN ごとに VM を分けてサーバを起動します。アプリは VLAN、IP、ファイアウォールの設定変更を行いません。</p>
+<ol><li>検査台 A・B の VLAN と製品側 NIC を照合します。管理用 API と製品 LAN は分離します。</li><li>台ごとに異なる既知の値を読み出し、同時読出し時にも各 VLAN の送受信が混ざらないことを社内で確認します。</li><li>片側を停止し、もう片側の通知や提供情報が代用されないことを確認します。実 VLAN での並行動作は本配布版では未検証です。</li></ol>
+<p>ExternalLoopback は外部プロセスとのローカル試験用です。Simulation=false と組み合わせ両端にループバック IP を指定します。API キーが必要です。C++ vSomeIP 3.5.8 との固定 UDP エコー試験は開発用で、通常の ZIP に C++ DLL は含まれません。</p>
+<h2 id="setup">05　設定と接続先</h2>
+<p>アプリを停止し、設定のコピーを社内で編集します。サーバは起動時にファイルを読みます。基本設定・通信方式・SD は同梱の「通信入門」Guide.html を参照してください。WPF は独立した確認ツールで、サーバ用 JSON を読み込むと WPF 側でも周期設定が働きます。</p>
+<pre>.\SomeIPGateway.exe --port 5187 --stations "D:\Private\stations.json"</pre>
+<p>実機設定が 1 台でもある場合は環境変数 SOMEIP_API_KEY が必要です。設定時はすべての API に X-Api-Key ヘッダーで同じ値を指定します。キーや機密設定は配布ファイル、Postman の共有コレクション、リポジトリには保存しないでください。ブラウザーからの Origin 付き要求は拒否します。</p>
+<p>別 PC から接続する場合は、管理用 NIC の IPv4 を --bind に指定します。HTTPS が必須です。管理側で SOMEIP_PFX にサーバー証明書と秘密鍵を含む PFX のフルパス、必要に応じて SOMEIP_PFX_PASSWORD を設定します。API キーも必須です。クライアントは証明書に一致するホスト名とポートで接続します。例のアドレスとホスト名は架空です。</p>
+<pre>.\SomeIPGateway.exe --bind 192.0.2.10 --port 5187 --stations "D:\Private\stations.json"
+https://station.example.test:5187/api/v1/stations</pre>
+<p>同じ PC でも --tls true を指定すると HTTPS を使用します。製品ネットワークと管理用ネットワークを分離し、上位アプリの接続元だけを許可してください。既定の模擬設定では API キーを使わないため、同じ PC のプロセスから操作できます。</p>
+<h2 id="error">06　エラーの切り分け</h2>
+<table><tr><th>HTTP</th><th>確認事項</th></tr>
+<tr><td>200</td><td>通信処理の結果。ECU の Error 応答も 200 で返るので type と returnCode を確認します。</td></tr>
+<tr><td>400 / 413 / 415</td><td>JSON、未知の項目、HEX、上限、Content-Type を確認。データ部は UDP 1392 バイト、TCP 65535 バイト。HTTP 本文は 256 KiB まで。</td></tr>
+<tr><td>401 / 403</td><td>API キー、Host、Origin を確認します。デスクトップクライアントを使います。</td></tr>
+<tr><td>404</td><td>台名・操作名・周期操作・グループが未登録。GET 一覧から指定し直します。</td></tr>
+<tr><td>409</td><td>未開始、切断中、SD 設定なし、同じ台を他の要求が使用中、周期送信停止中、または購読切替前に解除が必要です。station_busy で stop が拒否された場合は元の要求の終了後に停止し直します。</td></tr>
+<tr><td>502 / 504</td><td>ソケット異常、接続・応答の時間切れなど。PC 側で応答がなくても相手が実行済みの可能性があるため、動作指令を機械的に再送しないでください。</td></tr></table>
+<aside>実機の IP、ポート、データ配置、起動条件は社内の仕様に照合してください。配布例の操作 ID や周期送信設定を実機に転用しないでください。</aside>
+</main></html>
+
+
+

@@ -1,0 +1,113 @@
+{
+  "info": {
+    "name": "SomeIPGateway | はじめの通信",
+    "description": "同梱の模擬設定専用。最初に simulation=true、state=stopped を確認。最後に停止してください。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:5187/api/v1/stations/ST-01"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 状態確認　simulation=true / stopped",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}",
+        "header": []
+      }
+    },
+    {
+      "name": "02 開始",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/start",
+        "header": []
+      }
+    },
+    {
+      "name": "03 温度を読む　25.3 °C",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"ReadTemperature\",\n  \"payloadHex\": \"\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04 目標値の送信　FD0001",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"SetTarget\",\n  \"values\": {\n    \"target\": 25.3,\n    \"enabled\": true\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "05 周期データ更新　B02A",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/cycles/update",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"SampleCommand\",\n  \"values\": {\n    \"flags\": 176,\n    \"level\": 42\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "06 送信回数を確認",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}",
+        "header": []
+      }
+    },
+    {
+      "name": "07 停止",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/stop",
+        "header": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+[
+  {
+    "Name": "ST-01",
+    "Simulation": true,
+    "PC": {
+      "Address": "127.0.0.1",
+      "Port": 31001,
+      "Client": 257,
+      "ServiceId": "4001",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "A001",
+      "Name": "ReadStation"
+    },
+    "ECU": {
+      "Address": "127.0.0.1",
+      "Port": 32001,
+      "Client": 513,
+      "ServiceId": "1234",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "01050001",
+      "ResponseFields": [ { "Name": "major", "Type": "UInt8" }, { "Name": "minor", "Type": "UInt8" }, { "Name": "build", "Type": "UInt16" } ],
+      "Name": "ReadVersion",
+      "Additional": [
+        {
+          "Name": "ReadTemperature",
+          "ServiceId": "1234",
+          "MethodId": "0002",
+          "Version": 1,
+          "ResponseHex": "00FD",
+          "ResponseFields": [ { "Name": "temperature", "Type": "Int16", "Scale": 0.1, "Unit": "°C" } ]
+        },
+        {
+          "Name": "SampleCommand",
+          "ServiceId": "1234",
+          "MethodId": "0003",
+          "Version": 1,
+          "Type": "NoReturn",
+          "RequestHex": "01"
+        },
+        {
+          "Name": "TemperatureChanged",
+          "ServiceId": "1234",
+          "MethodId": "8001",
+          "Version": 1,
+          "Type": "Notification",
+          "RequestHex": "00FE",
+          "RequestFields": [ { "Name": "temperature", "Type": "Int16", "Scale": 0.1, "Unit": "°C" } ]
+        }
+      ]
+    },
+    "Transport": "UDP",
+    "TimeoutMs": 2000,
+    "Provide": false
+  },
+  {
+    "Name": "ST-02",
+    "Simulation": true,
+    "PC": {
+      "Address": "127.0.0.1",
+      "Port": 31002,
+      "Client": 258,
+      "ServiceId": "4001",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "A002",
+      "Name": "ReadStation"
+    },
+    "ECU": {
+      "Address": "127.0.0.1",
+      "Port": 32002,
+      "Client": 514,
+      "ServiceId": "1234",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "01050002",
+      "ResponseFields": [ { "Name": "major", "Type": "UInt8" }, { "Name": "minor", "Type": "UInt8" }, { "Name": "build", "Type": "UInt16" } ],
+      "Name": "ReadVersion",
+      "Additional": [
+        {
+          "Name": "ReadTemperature",
+          "ServiceId": "1234",
+          "MethodId": "0002",
+          "Version": 1,
+          "ResponseHex": "00FD",
+          "ResponseFields": [ { "Name": "temperature", "Type": "Int16", "Scale": 0.1, "Unit": "°C" } ]
+        },
+        {
+          "Name": "SampleCommand",
+          "ServiceId": "1234",
+          "MethodId": "0003",
+          "Version": 1,
+          "Type": "NoReturn",
+          "RequestHex": "01"
+        },
+        {
+          "Name": "TemperatureChanged",
+          "ServiceId": "1234",
+          "MethodId": "8001",
+          "Version": 1,
+          "Type": "Notification",
+          "RequestHex": "00FE",
+          "RequestFields": [ { "Name": "temperature", "Type": "Int16", "Scale": 0.1, "Unit": "°C" } ]
+        }
+      ]
+    },
+    "Transport": "TCP",
+    "TimeoutMs": 2000,
+    "Provide": false
+  },
+  {
+    "Name": "ST-03",
+    "Simulation": true,
+    "PC": {
+      "Address": "127.0.0.1",
+      "Port": 31003,
+      "Client": 259,
+      "ServiceId": "4001",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "A003",
+      "Name": "ReadStation"
+    },
+    "ECU": {
+      "Address": "127.0.0.1",
+      "Port": 32003,
+      "Client": 515,
+      "ServiceId": "1234",
+      "MethodId": "0001",
+      "Version": 1,
+      "ResponseHex": "01050003",
+      "ResponseFields": [ { "Name": "major", "Type": "UInt8" }, { "Name": "minor", "Type": "UInt8" }, { "Name": "build", "Type": "UInt16" } ],
+      "Name": "ReadVersion",
+      "Additional": [
+        {
+          "Name": "ReadTemperature",
+          "ServiceId": "1234",
+          "MethodId": "0002",
+          "Version": 1,
+          "ResponseHex": "00FD",
+          "ResponseFields": [ { "Name": "temperature", "Type": "Int16", "Scale": 0.1, "Unit": "°C" } ]
+        },
+        {
+          "Name": "SampleCommand",
+          "ServiceId": "1234",
+          "MethodId": "0003",
+          "Version": 1,
+          "Type": "NoReturn",
+          "RequestHex": "01"
+        },
+        {
+          "Name": "TemperatureChanged",
+          "ServiceId": "1234",
+          "MethodId": "8001",
+          "Version": 1,
+          "Type": "Notification",
+          "RequestHex": "00FE",
+          "RequestFields": [ { "Name": "temperature", "Type": "Int16", "Scale": 0.1, "Unit": "°C" } ]
+        }
+      ]
+    },
+    "Transport": "UDP",
+    "TimeoutMs": 2000,
+    "Provide": false,
+    "Discovery": {
+      "InstanceId": "0001",
+      "EventGroup": "0001",
+      "EventId": "8001",
+      "Port": 30490,
+      "SimulationPort": 30491,
+      "TtlSeconds": 6,
+      "IntervalMs": 1000,
+      "Minor": 0
+    }
+  }
+]

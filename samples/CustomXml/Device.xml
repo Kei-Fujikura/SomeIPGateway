@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Device xmlns="urn:sample:device" name="ExampleUnit">
+  <Service protocol="UDP" version="1">
+    <Parameter name="ServiceId" value="4660"/>
+    <Parameter name="Port" value="30501"/>
+    <Method name="ReadTemperature" id="0010">
+      <Input><Item name="channel" type="U8"/></Input>
+      <Output><Item name="temperature" type="S16" factor="0.1" unit="degC"/></Output>
+      <Reply>00EB</Reply>
+    </Method>
+  </Service>
+</Device>

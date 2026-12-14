@@ -1,0 +1,14 @@
+{
+  "solution": {
+    "path": "SomeIPGateway.sln",
+    "projects": [
+      "src\\SomeIP.Editor\\SomeIP.Editor.csproj",
+      "src\\SomeIP.Core\\SomeIP.Core.csproj",
+      "src\\SomeIP.Desktop\\SomeIP.Desktop.csproj",
+      "src\\SomeIP.Import\\SomeIP.Import.csproj",
+      "src\\SomeIP.Server\\SomeIP.Server.csproj"
+    ]
+  }
+}
+
+

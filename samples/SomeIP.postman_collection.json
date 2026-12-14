@@ -1,0 +1,369 @@
+{
+  "info": {
+    "name": "SOME/IP Monitor 06 - Loopback",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "同梱の模擬設定用。実機には実行しないでください。"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5187"
+    }
+  ],
+  "item": [
+    {
+      "name": "01  設定と操作名を確認",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations",
+        "header": []
+      }
+    },
+    {
+      "name": "02  UDP 開始（周期送信も開始）",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/start",
+        "header": []
+      }
+    },
+    {
+      "name": "03  温度の読出し",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"ReadTemperature\",\n  \"payloadHex\": \"\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04  応答不要の単発送信",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"SampleCommand\",\n  \"payloadHex\": \"0102\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "05  周期送信の現在値（再実行可）",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01",
+        "header": []
+      }
+    },
+    {
+      "name": "06  UDP 停止",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/stop",
+        "header": []
+      }
+    },
+    {
+      "name": "07  TCP 開始",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-02/start",
+        "header": []
+      }
+    },
+    {
+      "name": "08  版の読出し",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-02/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"ReadVersion\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "09  TCP 停止",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-02/stop",
+        "header": []
+      }
+    },
+    {
+      "name": "10  SD 対応台を開始",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/start",
+        "header": []
+      }
+    },
+    {
+      "name": "11  イベント購読",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/subscribe",
+        "header": []
+      }
+    },
+    {
+      "name": "12  最新通知（1 秒以上待って再実行）",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03",
+        "header": []
+      }
+    },
+    {
+      "name": "13  購読解除",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/unsubscribe",
+        "header": []
+      }
+    },
+    {
+      "name": "14  SD 対応台を停止",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/stop",
+        "header": []
+      }
+    },
+    {
+      "name": "15  UDP 開始",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/start",
+        "header": []
+      }
+    },
+    {
+      "name": "16  型付き送信と応答",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"SetTarget\",\n  \"values\": {\n    \"target\": 25.3,\n    \"enabled\": true\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "17  周期データ変更（カウンタ継続）",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/cycles/update",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"SampleCommand\",\n  \"values\": {\n    \"flags\": 176,\n    \"level\": 42\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "18  反映確認（500 ms 後）",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01",
+        "header": []
+      }
+    },
+    {
+      "name": "19  UDP 停止",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/stop",
+        "header": []
+      }
+    },
+    {
+      "name": "20  SD 開始",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/start",
+        "header": []
+      }
+    },
+    {
+      "name": "21  全グループ購読",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/subscribe",
+        "header": []
+      }
+    },
+    {
+      "name": "22  最新値一覧（1 秒以上待つ）",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/events",
+        "header": []
+      }
+    },
+    {
+      "name": "23  電圧だけ取得",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/events?serviceId=1234&eventId=8002&version=1",
+        "header": []
+      }
+    },
+    {
+      "name": "24  全解除",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/unsubscribe",
+        "header": []
+      }
+    },
+    {
+      "name": "25  電圧だけ購読",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/subscribe?group=0002",
+        "header": []
+      }
+    },
+    {
+      "name": "26  単独購読の確認（1 秒以上待つ）",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/events",
+        "header": []
+      }
+    },
+    {
+      "name": "27  SD 停止",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-03/stop",
+        "header": []
+      }
+    },
+    {
+      "name": "28  UDP 開始",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/start",
+        "header": []
+      }
+    },
+    {
+      "name": "29  構造体配列と P04",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"ExchangeSamples\",\n  \"values\": {\n    \"label\": \"PC\",\n    \"readings\": [\n      {\n        \"id\": 1,\n        \"value\": 25.3\n      },\n      {\n        \"id\": 2,\n        \"value\": -1.2\n      }\n    ],\n    \"tail\": \"AABB\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "30  空配列の送信",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"ExchangeSamples\",\n  \"values\": {\n    \"label\": \"\",\n    \"readings\": [],\n    \"tail\": \"\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "31  P04 破棄数の確認",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01",
+        "header": []
+      }
+    },
+    {
+      "name": "32  UDP 停止",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/stations/ST-01/stop",
+        "header": []
+      }
+    }
+  ]
+}

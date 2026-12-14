@@ -1,0 +1,45 @@
+{
+  "info": {
+    "name": "SOME/IP XML 02 - 模擬通信",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5187/api/v1/stations/IMPORT-01"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 start",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/start"
+      }
+    },
+    {
+      "name": "02 invoke",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/invoke",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"operation\":\"ReadTemperature\",\"values\":{\"channel\":2}}"
+        }
+      }
+    },
+    {
+      "name": "03 stop",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/stop"
+      }
+    }
+  ]
+}

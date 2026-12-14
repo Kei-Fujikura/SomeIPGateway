@@ -1,0 +1,47 @@
+SOME/IP ゲートウェイ   Windows x64 / .NET 8 版
+=============================================
+ホスト検査アプリ → REST API → SomeIPGateway.exe → SOME/IP → 製品 ECU
+
+実機接続は Gateway/Start.txt の手順で専用設定を指定します。
+実機なしでの確認は別配布の Ecu.Simulator.exe を先に起動し、
+Gateway/Start-Loopback.cmd でゲートウェイとホスト例を起動します。
+Postman 用のキーは HostSample のボタンから取得できます。
+別プロジェクトの ECU シミュレーターは本体に含みません。
+同梱版は Visual Studio、SDK、ランタイムの追加インストールは不要です。
+
+開発補助ツール
+・Server   内蔵テストは SomeIPGateway.exe --allowSimulation true で模擬 3 台を起動。REST は 5187。
+・Client   上記 Server を起動してから ApiClient.exe を実行します。
+・Desktop  デスクトップ通信ツール。Server と同じポートを使うため Server を終了してから開きます。
+・Editor   通信設定エディター。Sample.json を開いて練習します。Guide.html を参照。
+・Import   XML 取り込みツール。ImportGuide.txt と MappingGuide.txt を参照。
+            同梱版の一括実行は dotnet SomeIP.Import.dll の代わりに .\SomeIP.Import.exe を使います。
+設定と説明書は同じフォルダーに置いたまま利用してください。
+旧版 ZIP は旧ランタイム向けのため、新しい配布物と混在させないでください。
+
+ソースを編集する場合
+1. Visual Studio Installer で Visual Studio 2022 の .NET デスクトップ開発と
+   ASP.NET と Web 開発、.NET 8 SDK を確認します。検証環境は VS 17.14、SDK 8.0.428 です。
+2. SomeIPGateway.sln を開きます。テスト用パッケージが復元できない環境では
+   SomeIPGateway.Apps.slnf を開くとアプリとライブラリの 5 プロジェクトのみを読み込めます。
+3. SomeIP.Server をスタートアップに設定します。固定応答のテスト用引数は --allowSimulation true です。
+   それぞれのアプリを起動する場合はスタートアッププロジェクトを切り替えます。
+   通常の開発では C++、CMake、Boost、vSomeIP のビルドは不要です。
+4. コマンドで確認する場合は global.json のあるフォルダーで実行します。
+   dotnet --version
+   dotnet build SomeIPGateway.Apps.slnf -c Release
+   dotnet build SomeIPGateway.sln -c Release
+   dotnet test SomeIPGateway.sln -c Release --no-build
+   dotnet run --project tests/EditorSmoke -c Release --no-build
+   テスト前には起動中のアプリを終了してください。外部 vSomeIP 試験は native/README.md を参照。
+5. 全アプリのランタイム同梱版は PowerShell 7 で ./Publish-Net8.ps1 を実行します。
+   初回は NuGet から Windows x64 用パック等の取得が必要です。
+   global.json はインストール済みの 8.0 系 SDK を選びます。9/10 系のみではビルドできません。
+
+運用上の注意
+.NET 8 の Microsoft サポート終了日は 2026 年 11 月 10 日です。
+同梱版も同じランタイムを使います。業務導入時は社内のサポート要件を確認してください。
+https://dotnet.microsoft.com/ja-jp/platform/support/policy/dotnet-core
+
+
+

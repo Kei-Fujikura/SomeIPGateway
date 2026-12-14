@@ -1,0 +1,27 @@
+{
+  "unicast": "127.0.0.1",
+  "netmask": "255.0.0.0",
+  "network": "someip-fixture",
+  "logging": {
+    "level": "info",
+    "console": "true",
+    "dlt": "false"
+  },
+  "applications": [
+    {
+      "name": "loopback-fixture",
+      "id": "0x1651"
+    }
+  ],
+  "services": [
+    {
+      "service": "0x1234",
+      "instance": "0x0001",
+      "unreliable": "32504"
+    }
+  ],
+  "routing": "loopback-fixture",
+  "service-discovery": {
+    "enable": "false"
+  }
+}

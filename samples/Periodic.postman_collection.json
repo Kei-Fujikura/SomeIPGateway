@@ -1,0 +1,70 @@
+{
+  "info": {
+    "name": "SomeIPGateway 周期送信と通知購読（Periodic.xlsx）",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "value": "http://127.0.0.1:5187/api/v1/stations/BENCH-A",
+      "key": "station"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 通信開始・周期送信開始",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/start",
+        "header": []
+      }
+    },
+    {
+      "name": "02 探索・購読",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/subscribe",
+        "header": []
+      }
+    },
+    {
+      "name": "03 2秒待って周期と購読を確認",
+      "request": {
+        "method": "GET",
+        "url": "{{station}}",
+        "header": []
+      }
+    },
+    {
+      "name": "04 温度・電圧を確認",
+      "request": {
+        "method": "GET",
+        "url": "{{station}}/events",
+        "header": []
+      }
+    },
+    {
+      "name": "05 購読だけ停止",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/unsubscribe",
+        "header": []
+      }
+    },
+    {
+      "name": "06 周期が継続していることを確認",
+      "request": {
+        "method": "GET",
+        "url": "{{station}}",
+        "header": []
+      }
+    },
+    {
+      "name": "07 通信停止",
+      "request": {
+        "method": "POST",
+        "url": "{{station}}/stop",
+        "header": []
+      }
+    }
+  ]
+}
